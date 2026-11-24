@@ -16,6 +16,7 @@ from coverage import Coverage
 
 import platformdirs
 from platformdirs.android import Android
+from platformdirs.macos import MacOS
 from platformdirs.testing import isolated_dirs
 from platformdirs.unix import Unix
 
@@ -100,6 +101,22 @@ def test_isolated_dirs_find_runtime_file_bypasses_xdg_runtime_dir(
         marker.touch()
         monkeypatch.setenv("XDG_RUNTIME_DIR", str(marker))
         assert dirs.find_runtime_files("ready") == [marker]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows ignores POSIX mode bits")
+@pytest.mark.parametrize("cls", [pytest.param(Unix, id="unix"), pytest.param(MacOS, id="macos")])
+def test_isolated_dirs_place_runtime_file_group_writable_parent(
+    tmp_path: Path, mocker: MockerFixture, modes: Callable[[Path], dict[str, int]], cls: type[PlatformDirsABC]
+) -> None:
+    mocker.patch("platformdirs.PlatformDirs", cls)
+    # A umask of 002 leaves a checkout, and a --basetemp inside it, group-writable.
+    (shared := tmp_path / "shared").mkdir()
+    shared.chmod(0o775)
+    (root := shared / "root").mkdir(mode=0o700)
+    with isolated_dirs(root):
+        path = platformdirs.PlatformDirs("app").place_runtime_file("sock")
+    assert path == root / "user_runtime" / "app" / "sock"
+    assert modes(root) == {"user_runtime": 0o700, "user_runtime/app": 0o700}
 
 
 def test_isolated_dirs_redirects_android(tmp_path: Path, mocker: MockerFixture) -> None:
