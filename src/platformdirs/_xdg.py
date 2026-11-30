@@ -216,11 +216,18 @@ def expand_user(path: str, *, fallback_uid: int | None = None) -> str:
             import pwd  # ruff:ignore[import-outside-top-level]  # missing on WASI
 
             home = pwd.getpwuid(os.getuid() if fallback_uid is None else fallback_uid).pw_dir
-            if fallback_uid is None or _is_absolute(home):
+            if _is_absolute(home):
                 expanded = home.rstrip("/") + path[1:] or "/"
     else:
         # str(Path) rewrites separators on Windows
         expanded = os.path.expanduser(path)  # ruff:ignore[os-path-expanduser]
+        if sys.platform != "win32" and home is None and expanded == (path[1:] or "/"):
+            # expanduser roots an empty passwd home at / when HOME is unset.
+            with suppress(ImportError, KeyError):
+                import pwd  # ruff:ignore[import-outside-top-level]  # missing on WASI
+
+                if not pwd.getpwuid(os.getuid()).pw_dir:
+                    expanded = path
     if not _is_absolute(expanded):
         msg = f"could not determine the home directory for {path!r}, set an absolute HOME or XDG variable"
         raise RuntimeError(msg)

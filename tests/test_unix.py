@@ -1474,6 +1474,34 @@ def test_relative_passwd_home_raises(
         _ = dirs_class(appname="app").user_config_dir
 
 
+@pytest.mark.parametrize(
+    "environment",
+    [
+        pytest.param({}, id="unset"),
+        pytest.param({"HOME": ""}, id="empty"),
+    ],
+)
+@pytest.mark.parametrize("dirs_class", _CLASSES)
+def test_empty_passwd_home_raises(
+    mocker: MockerFixture,
+    pwd: ModuleType,
+    dirs_class: type[Unix | MacOS],
+    environment: dict[str, str],
+) -> None:
+    mocker.patch.dict(os.environ, environment, clear=True)
+    entry = pwd.struct_passwd(("app-user", "x", 12345, 12345, "", "", "/bin/sh"))
+    mocker.patch.object(pwd, "getpwuid", return_value=entry, autospec=True)
+    with pytest.raises(RuntimeError, match=r"^could not determine the home directory for '~/"):
+        _ = dirs_class(appname="app").user_config_dir
+
+
+def test_root_passwd_home_resolves(mocker: MockerFixture, pwd: ModuleType) -> None:
+    mocker.patch.dict(os.environ, clear=True)
+    entry = pwd.struct_passwd(("app-user", "x", 12345, 12345, "", "/", "/bin/sh"))
+    mocker.patch.object(pwd, "getpwuid", return_value=entry, autospec=True)
+    assert Unix(appname="app").user_config_dir == "/.config/app"
+
+
 @pytest.mark.usefixtures("_clear_xdg_env", "_unknown_home")
 @pytest.mark.parametrize("dirs_class", _CLASSES)
 def test_place_file_without_home_creates_nothing(
