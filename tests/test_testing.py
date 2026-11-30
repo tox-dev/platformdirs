@@ -109,7 +109,7 @@ def test_isolated_dirs_place_runtime_file_group_writable_parent(
     tmp_path: Path, mocker: MockerFixture, modes: Callable[[Path], dict[str, int]], cls: type[PlatformDirsABC]
 ) -> None:
     mocker.patch("platformdirs.PlatformDirs", cls)
-    # A umask of 002 leaves a checkout, and a --basetemp inside it, group-writable.
+    # With umask 002 a checkout is group-writable, but pytest creates a --basetemp inside it with mode 0o700.
     (shared := tmp_path / "shared").mkdir()
     shared.chmod(0o775)
     (root := shared / "root").mkdir(mode=0o700)
