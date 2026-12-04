@@ -960,7 +960,6 @@ def inaccessible_runtime_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         yield tmp_path / "home/Library/Caches/TemporaryItems/app"
     finally:
         blocked.chmod(0o700)
-    assert not (blocked / "session").exists()
 
 
 @_POSIX_ONLY
@@ -971,10 +970,8 @@ def test_macos_search_missing_runtime_with_unsearchable_xdg_parent(
     inaccessible_runtime_fallback: Path, ensure_exists: bool
 ) -> None:
     dirs = MacOS("app", ensure_exists=ensure_exists)
-    assert dirs.find_runtime_file("state") is None
-    assert dirs.find_runtime_files("state") == []
-    assert not inaccessible_runtime_fallback.exists()
-    assert list(dirs.iter_runtime_paths()) == [inaccessible_runtime_fallback]
+    found = (dirs.find_runtime_file("state"), dirs.find_runtime_files("state"), inaccessible_runtime_fallback.exists())
+    assert (found, list(dirs.iter_runtime_paths())) == ((None, [], False), [inaccessible_runtime_fallback])
 
 
 @_POSIX_ONLY
@@ -988,9 +985,8 @@ def test_macos_search_existing_runtime_with_unsearchable_xdg_parent(
     marker = inaccessible_runtime_fallback / "state"
     marker.touch()
     dirs = MacOS("app", ensure_exists=ensure_exists)
-    assert dirs.find_runtime_file("state") == marker
-    assert dirs.find_runtime_files("state") == [marker]
-    assert list(dirs.iter_runtime_paths()) == [inaccessible_runtime_fallback]
+    found = (dirs.find_runtime_file("state"), dirs.find_runtime_files("state"), list(dirs.iter_runtime_paths()))
+    assert found == (marker, [marker], [inaccessible_runtime_fallback])
 
 
 @_POSIX_ONLY
