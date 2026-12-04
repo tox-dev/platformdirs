@@ -209,14 +209,15 @@ def expand_user(path: str, *, fallback_uid: int | None = None) -> str:
     #
     # :raises RuntimeError: if the home directory cannot be resolved to an absolute path.
     home = os.environ.get("HOME")
-    if sys.platform != "win32" and (fallback_uid is not None or home is not None) and not _is_absolute(home or ""):
-        # expanduser uses HOME verbatim or falls back to the real UID, even under root redirection.
+    if sys.platform != "win32" and not _is_absolute(home or ""):
+        # expanduser uses HOME verbatim or falls back to the real UID, even under root redirection, and roots an empty
+        # password database home at /.
         expanded = path
         with suppress(ImportError, KeyError):
             import pwd  # ruff:ignore[import-outside-top-level]  # missing on WASI
 
             home = pwd.getpwuid(os.getuid() if fallback_uid is None else fallback_uid).pw_dir
-            if fallback_uid is None or _is_absolute(home):
+            if _is_absolute(home):
                 expanded = home.rstrip("/") + path[1:] or "/"
     else:
         # str(Path) rewrites separators on Windows
