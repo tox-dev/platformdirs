@@ -84,6 +84,29 @@ Directory paths may not be writable due to permissions or disk space:
         data_file = temp_dir / "data.json"
         data_file.write_text('{"key": "value"}')
 
+Fixing "writable by another user" errors
+========================================
+
+Since 4.14.8, a user directory looked up with ``ensure_exists=True``, or a ``place_*_file`` call, raises
+``PermissionError: <dir>, writable by another user`` when any directory on its path is writable by other accounts and
+lacks the sticky bit, since another account could replace the path. The error names the first such directory. Runtime
+directories also reject group-write. Remove that write permission or add the sticky bit on every directory on the path.
+
+GitLab CI with the Docker executor runs jobs under ``umask 0000``, so ``/builds``, the project directory and a restored
+cache are all world-writable. Jobs usually run as root in the container and can fix the modes themselves:
+
+.. code-block:: yaml
+
+    variables:
+      XDG_CACHE_HOME: "$CI_PROJECT_DIR/.cache"
+
+    before_script:
+      - chmod -R o-w /builds
+
+The `runner feature flag <https://docs.gitlab.com/runner/configuration/feature-flags/>`_
+``FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "1"`` in the job's ``variables:`` removes the ``umask 0000`` instead; its
+documentation does not state the resulting modes, so check them with ``stat``.
+
 Checking directory writability
 ==============================
 
