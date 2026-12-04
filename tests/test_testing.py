@@ -115,8 +115,7 @@ def test_isolated_dirs_place_runtime_file_group_writable_parent(
     (root := shared / "root").mkdir(mode=0o700)
     with isolated_dirs(root):
         path = platformdirs.PlatformDirs("app").place_runtime_file("sock")
-    assert path == root / "user_runtime" / "app" / "sock"
-    assert modes(root) == {"user_runtime": 0o700, "user_runtime/app": 0o700}
+    assert (path, modes(root)) == (root / "user_runtime/app/sock", {"user_runtime": 0o700, "user_runtime/app": 0o700})
 
 
 def test_isolated_dirs_redirects_android(tmp_path: Path, mocker: MockerFixture) -> None:
