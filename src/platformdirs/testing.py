@@ -63,11 +63,12 @@ def isolated_dirs(root: str | os.PathLike[str]) -> Generator[Path, None, None]:
         )
         for name in PlatformDirsABC.__abstractmethods__
     }
-    # The usual site lists, root redirection and XDG runtime checks depend on paths outside the isolation root.
+    # The usual site lists, root redirection and XDG runtime checks depend on paths outside the isolation root. The
+    # strict runtime file placement on Unix and macOS would also reject a group-writable parent of the root.
     patches |= {
         name: value
         for name, value in vars(PlatformDirsABC).items()
-        if name in {"_use_site", "_find_runtime_files", "_iter_runtime_dirs"}
+        if name in {"_use_site", "_find_runtime_files", "_iter_runtime_dirs", "place_runtime_file"}
         or (name.startswith("_site_") and name.endswith("_dirs"))
     }
     with _patch_class(platformdirs.PlatformDirs, patches):
