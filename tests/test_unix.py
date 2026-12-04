@@ -1479,6 +1479,7 @@ def test_relative_passwd_home_raises(
     [
         pytest.param({}, id="unset"),
         pytest.param({"HOME": ""}, id="empty"),
+        pytest.param({"HOME": "home"}, id="relative"),
     ],
 )
 @pytest.mark.parametrize("dirs_class", _CLASSES)
