@@ -157,13 +157,16 @@ joins the Homebrew and system cache directories.
     >>> site_data_dir("SuperApp", multipath=True)  # on Linux
     '/usr/local/share/SuperApp:/usr/share/SuperApp'
 
-The corresponding ``*_path`` properties always return only the first directory. To iterate over separate user and
-site paths for data, configuration, or caches, use :meth:`~platformdirs.api.PlatformDirsABC.iter_data_paths`,
-:meth:`~platformdirs.api.PlatformDirsABC.iter_config_paths`, or :meth:`~platformdirs.api.PlatformDirsABC.iter_cache_paths`.
-These iterators work with either value of ``multipath``.
+The ``*_path`` properties return only the first directory. To get each user and site directory as its own path,
+iterate the :meth:`~platformdirs.api.PlatformDirsABC.iter_data_paths`,
+:meth:`~platformdirs.api.PlatformDirsABC.iter_config_paths` or
+:meth:`~platformdirs.api.PlatformDirsABC.iter_cache_paths` method of a ``PlatformDirs`` instance; they ignore
+``multipath``.
 
-When building a joined data, config, or cache directory string, a directory that contains ``os.pathsep`` raises
-:class:`ValueError`, since the joined string could not be split back into its directories.
+With ``multipath=True``, an ``appname`` or ``version`` that contains ``os.pathsep`` makes ``site_data_dir``,
+``site_config_dir`` and, on macOS, ``site_cache_dir`` raise :class:`ValueError`, even when they return one directory,
+since a caller splitting the result on ``os.pathsep`` would read it as two. The ``*_path`` properties and
+``site_applications_dir`` keep such names.
 
 **Type**: ``bool``
 
