@@ -146,8 +146,10 @@ On non-Windows platforms, this parameter is ignored.
 ``multipath``
 =============
 
-Unix/macOS only. When ``True``, ``site_data_dir`` and ``site_config_dir`` return all directories from ``XDG_DATA_DIRS``
-/ ``XDG_CONFIG_DIRS`` joined by ``os.pathsep`` (``:``) instead of just the first one:
+On Unix and macOS, ``multipath=True`` makes ``site_data_dir``, ``site_config_dir``, and ``site_applications_dir`` return
+all their directories joined by ``os.pathsep`` (``:``). The directories come from ``XDG_DATA_DIRS`` or
+``XDG_CONFIG_DIRS`` when set, or from the platform defaults. On macOS with Homebrew Python, ``site_cache_dir`` also
+joins the Homebrew and system cache directories.
 
 .. code-block:: pycon
 
@@ -155,9 +157,13 @@ Unix/macOS only. When ``True``, ``site_data_dir`` and ``site_config_dir`` return
     >>> site_data_dir("SuperApp", multipath=True)  # on Linux
     '/usr/local/share/SuperApp:/usr/share/SuperApp'
 
-With ``multipath=True``, an ``appname`` or ``version`` that contains ``os.pathsep`` raises :class:`ValueError`, since
-the joined string could not be split back into its directories. The ``*_path`` properties return a single directory and
-keep such names.
+The corresponding ``*_path`` properties always return only the first directory. To iterate over separate user and
+site paths for data, configuration, or caches, use :meth:`~platformdirs.api.PlatformDirsABC.iter_data_paths`,
+:meth:`~platformdirs.api.PlatformDirsABC.iter_config_paths`, or :meth:`~platformdirs.api.PlatformDirsABC.iter_cache_paths`.
+These iterators work with either value of ``multipath``.
+
+When building a joined data, config, or cache directory string, a directory that contains ``os.pathsep`` raises
+:class:`ValueError`, since the joined string could not be split back into its directories.
 
 **Type**: ``bool``
 
