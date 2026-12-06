@@ -141,8 +141,10 @@ def test_get_win_folder_from_env_vars_public_with_unavailable_home(
     monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
 ) -> None:
     monkeypatch.setenv("PUBLIC", r"C:\Users\Shared")
-    mocker.patch.object(
-        Path, "expanduser", side_effect=RuntimeError("Could not determine home directory."), autospec=True
+    mocker.patch(
+        "platformdirs.windows.expand_user",
+        side_effect=RuntimeError("Could not determine home directory."),
+        autospec=True,
     )
     assert get_win_folder_from_env_vars("CSIDL_PUBLIC") == r"C:\Users\Shared"
 
@@ -150,8 +152,36 @@ def test_get_win_folder_from_env_vars_public_with_unavailable_home(
 @pytest.mark.parametrize("env", [pytest.param({}, id="unset"), pytest.param({"PUBLIC": ""}, id="empty")])
 def test_get_win_folder_from_env_vars_public_fallback(mocker: MockerFixture, env: dict[str, str]) -> None:
     mocker.patch.dict(os.environ, env, clear=True)
-    mocker.patch.object(Path, "expanduser", return_value=Path("C:/Users/Test"), autospec=True)
+    mocker.patch("platformdirs.windows.expand_user", return_value="C:/Users/Test", autospec=True)
     assert get_win_folder_from_env_vars("CSIDL_PUBLIC") == str(Path("C:/Users/Public"))
+
+
+@pytest.mark.parametrize(
+    "home", [pytest.param("", id="empty"), pytest.param("relative", id="relative"), pytest.param("~", id="tilde")]
+)
+def test_get_win_folder_from_env_vars_public_rejects_relative_or_empty_home(mocker: MockerFixture, home: str) -> None:
+    mocker.patch.dict(os.environ, {"HOME": "/home/test"}, clear=True)
+    mocker.patch.object(os.path, "expanduser", return_value=home, autospec=True)
+    with pytest.raises(RuntimeError, match=r"^could not determine the home directory for '~'"):
+        get_win_folder_from_env_vars("CSIDL_PUBLIC")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="ntpath.expanduser reads Windows env vars")
+@pytest.mark.parametrize(
+    "env",
+    [
+        pytest.param({"USERPROFILE": ""}, id="empty-userprofile"),
+        pytest.param({"HOME": "", "USERPROFILE": ""}, id="empty-home-and-userprofile"),
+        pytest.param({"USERPROFILE": "relative"}, id="relative-userprofile"),
+        pytest.param({"HOMEDRIVE": "C:", "HOMEPATH": ""}, id="drive-without-path"),
+    ],
+)
+def test_get_win_folder_from_env_vars_public_rejects_invalid_windows_env(
+    mocker: MockerFixture, env: dict[str, str]
+) -> None:
+    mocker.patch.dict(os.environ, env, clear=True)
+    with pytest.raises(RuntimeError, match=r"^could not determine the home directory for '~'"):
+        get_win_folder_from_env_vars("CSIDL_PUBLIC")
 
 
 def test_user_projects_dir_raises_without_home(mocker: MockerFixture) -> None:
