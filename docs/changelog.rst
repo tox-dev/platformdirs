@@ -6,6 +6,41 @@
 
 .. towncrier release notes start
 
+.. _release-4-14-10:
+
+**********************
+ 4.14.10 (2026-12-09)
+**********************
+
+.. _release-4-14-10-fixed:
+
+Fixed
+=====
+
+- Keep ``python -m platformdirs`` reporting when Unix finds no usable temporary directory for the runtime fallback, such
+  as on a read-only file system, instead of stopping with a ``FileNotFoundError`` traceback (:pr:`763`) by
+  :user:`YouKnowChatta`.
+- Keep macOS runtime file searches on the native fallback when an XDG runtime directory cannot be accessed on Python
+  3.13 and older (:pr:`756`) by :user:`Gaurakumar-s` and :user:`gaborbernat`.
+- Place runtime files inside ``isolated_dirs()`` when a parent of the root is group-writable, such as a project created
+  with umask ``002``. Placement there uses the same checks as the other ``place_*_file`` methods (:pr:`759`) by
+  :user:`darrenhuai` and :user:`gaborbernat`.
+- Raise ``RuntimeError`` on Unix, macOS and iOS when the password database home directory is empty and ``HOME`` is
+  unset, empty or relative, instead of rooting user directories at ``/`` (:pr:`757`) by :user:`sagaragas` and
+  :user:`gaborbernat`.
+- With ``PUBLIC`` unset or empty, ``CSIDL_PUBLIC`` now falls back to ``%SystemDrive%\Users\Public`` instead of a folder
+  next to the user's home (:pr:`765`) by :user:`TranHoaiPhu` and :user:`gaborbernat`.
+
+.. _release-4-14-10-documentation:
+
+Documentation
+=============
+
+- Clarify which directory accessors support ``multipath`` and how to get individual paths (:pr:`764`) by
+  :user:`ChinesePrince07` and :user:`gaborbernat`.
+- Document how to fix ``PermissionError: <dir>, writable by another user`` in GitLab CI, where the runner makes the
+  build directories world-writable (:pr:`762`) by :user:`gaborbernat`.
+
 .. _release-4-14-9:
 
 *********************
