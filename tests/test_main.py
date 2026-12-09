@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import sys
 from subprocess import check_output  # ruff:ignore[suspicious-subprocess-import]  # CLI subprocess test
 from typing import TYPE_CHECKING, Final
@@ -54,3 +55,17 @@ def test_run_prints_permission_error_and_continues(
     )
     # every report section continues past the failing property
     assert capsys.readouterr().out.splitlines().count(f"user_runtime_dir: {error}; set XDG_RUNTIME_DIR instead") == 4
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="XDG runtime paths are POSIX paths")
+@pytest.mark.usefixtures("runtime_temp_dir", "_clear_xdg_env")
+def test_run_prints_missing_temp_dir_and_continues(mocker: MockerFixture, capsys: pytest.CaptureFixture[str]) -> None:
+    mocker.patch("platformdirs.__main__.PlatformDirs", Unix)
+    error: Final[FileNotFoundError] = FileNotFoundError(
+        errno.ENOENT, "No usable temporary directory found in ['/tmp', '/var/tmp', '/usr/tmp', '/']"
+    )
+    mocker.patch("platformdirs.unix.gettempdir", autospec=True, side_effect=error)
+    main()
+    output: Final[str] = capsys.readouterr().out
+    assert output.splitlines().count(f"user_runtime_dir: {error}") == 4
+    assert output.count("site_data_dir: /usr/local/share/MyApp") == 4
