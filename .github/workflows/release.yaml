@@ -31,7 +31,7 @@ jobs:
           python-version: "3.15"
           enable-cache: false
       - name: 🏗️ Build distributions
-        uses: tox-dev/github-workflows/build-python-distribution@6.8.9
+        uses: tox-dev/github-workflows/build-python-distribution@6.9.0
       - name: 📤 Upload distributions
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -41,7 +41,7 @@ jobs:
   build:
     name: 🏗️ Build
     if: startsWith(github.ref, 'refs/tags/')
-    uses: tox-dev/github-workflows/.github/workflows/validate-python-release.yaml@274e22ea0ef577fc2bd0d4b9a4ac0d96e21e049d # 6.8.9
+    uses: tox-dev/github-workflows/.github/workflows/validate-python-release.yaml@b9f1edf8ded87a4b7cf02bf504b23b3deac0309f # 6.9.0
     permissions:
       contents: read
   release:
@@ -66,7 +66,7 @@ jobs:
   notes:
     name: 📝 Render GitHub Release notes
     if: startsWith(github.ref, 'refs/tags/')
-    uses: tox-dev/github-workflows/.github/workflows/release-notes.yaml@274e22ea0ef577fc2bd0d4b9a4ac0d96e21e049d # 6.8.9
+    uses: tox-dev/github-workflows/.github/workflows/release-notes.yaml@b9f1edf8ded87a4b7cf02bf504b23b3deac0309f # 6.9.0
     permissions:
       contents: read
     with:
@@ -76,7 +76,7 @@ jobs:
   github-release:
     name: 🚀 Publish GitHub Release
     needs: [build, release, notes]
-    uses: tox-dev/github-workflows/.github/workflows/github-release.yaml@274e22ea0ef577fc2bd0d4b9a4ac0d96e21e049d # 6.8.9
+    uses: tox-dev/github-workflows/.github/workflows/github-release.yaml@b9f1edf8ded87a4b7cf02bf504b23b3deac0309f # 6.9.0
     permissions:
       contents: write
     with:
