@@ -286,7 +286,10 @@ def get_win_folder_if_csidl_name_not_env_var(csidl_name: str) -> str | None:
         return os.path.join(os.path.normpath(value), *parts)  # ruff:ignore[os-path-join]  # preserve path separators
 
     if csidl_name == "CSIDL_PUBLIC":
-        return os.environ.get("PUBLIC") or str(Path("~").expanduser().parent / "Public")
+        # a machine-wide folder, so the user's home says nothing about where it is
+        return os.environ.get("PUBLIC") or os.path.join(  # ruff:ignore[os-path-join]  # preserve path separators
+            f"{os.environ.get('SYSTEMDRIVE') or 'C:'}\\", "Users", "Public"
+        )
 
     if csidl_name == "CSIDL_COMMON_PROGRAMS":
         return os.path.join(  # ruff:ignore[os-path-join]  # preserve path separators

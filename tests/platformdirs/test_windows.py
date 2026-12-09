@@ -137,21 +137,25 @@ def test_windows_dir_follows_known_folder(win_folder_mock: MockType, func: str, 
     assert getattr(Windows(), func) == os.path.normpath(r"D:\Moved")
 
 
-def test_get_win_folder_from_env_vars_public_with_unavailable_home(
-    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
-) -> None:
-    monkeypatch.setenv("PUBLIC", r"C:\Users\Shared")
-    mocker.patch.object(
-        Path, "expanduser", side_effect=RuntimeError("Could not determine home directory."), autospec=True
-    )
-    assert get_win_folder_from_env_vars("CSIDL_PUBLIC") == r"C:\Users\Shared"
+_DEFAULT_PUBLIC: Final[str] = os.path.join("C:\\", "Users", "Public")  # ruff:ignore[os-path-join]  # host separators
 
 
-@pytest.mark.parametrize("env", [pytest.param({}, id="unset"), pytest.param({"PUBLIC": ""}, id="empty")])
-def test_get_win_folder_from_env_vars_public_fallback(mocker: MockerFixture, env: dict[str, str]) -> None:
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        pytest.param({"PUBLIC": r"D:\Users\Shared"}, r"D:\Users\Shared", id="public"),
+        pytest.param(
+            {"PUBLIC": "", "SYSTEMDRIVE": "E:"},
+            os.path.join("E:\\", "Users", "Public"),  # ruff:ignore[os-path-join]  # host separators
+            id="system-drive",
+        ),
+        pytest.param({}, _DEFAULT_PUBLIC, id="default"),
+        pytest.param({"USERPROFILE": "relative", "HOME": ""}, _DEFAULT_PUBLIC, id="unusable-home"),
+    ],
+)
+def test_get_win_folder_from_env_vars_public(mocker: MockerFixture, env: dict[str, str], expected: str) -> None:
     mocker.patch.dict(os.environ, env, clear=True)
-    mocker.patch.object(Path, "expanduser", return_value=Path("C:/Users/Test"), autospec=True)
-    assert get_win_folder_from_env_vars("CSIDL_PUBLIC") == str(Path("C:/Users/Public"))
+    assert get_win_folder_from_env_vars("CSIDL_PUBLIC") == expected
 
 
 def test_user_projects_dir_raises_without_home(mocker: MockerFixture) -> None:
