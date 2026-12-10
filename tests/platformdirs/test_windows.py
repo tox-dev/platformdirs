@@ -158,9 +158,11 @@ def test_get_win_folder_from_env_vars_public(mocker: MockerFixture, env: dict[st
     assert get_win_folder_from_env_vars("CSIDL_PUBLIC") == expected
 
 
-def test_user_projects_dir_raises_without_home(mocker: MockerFixture) -> None:
-    # os.path.expanduser leaves the tilde in place when the home is unknown (only Path.expanduser raises),
-    # so the Projects directory must not come back as a literal ~ path.
+def test_user_projects_dir_raises_without_home(
+    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, tmp_path: Path
+) -> None:
+    # On POSIX, a missing or relative HOME bypasses os.path.expanduser and uses the password database.
+    monkeypatch.setenv("HOME", str(tmp_path))
     mocker.patch.object(os.path, "expanduser", return_value="~/Projects", autospec=True)
     with pytest.raises(RuntimeError, match=r"^could not determine the home directory for '~/Projects'"):
         _ = Windows().user_projects_dir
