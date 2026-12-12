@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-__lazy_modules__ = ["platformdirs"]
+__lazy_modules__ = ["argparse", "json", "platformdirs"]
+
+import argparse
+import json
 
 from platformdirs import PlatformDirs, __version__
 
@@ -43,23 +46,32 @@ PROPS: Final[tuple[str, ...]] = (
 )
 
 
-def main() -> None:
+def main(*, output_json: bool = False) -> None:
     app_name = "MyApp"
     app_author = "MyCompany"
+    profiles = (
+        ("with optional 'version'", PlatformDirs(app_name, app_author, version="1.0")),
+        ("without optional 'version'", PlatformDirs(app_name, app_author)),
+        ("without optional 'appauthor'", PlatformDirs(app_name)),
+        ("with disabled 'appauthor'", PlatformDirs(app_name, appauthor=False)),
+    )
+
+    if output_json:
+        report = {
+            "version": __version__,
+            "profiles": [
+                {"name": name, "directories": {prop: _dir_or_error(dirs, prop) for prop in PROPS}}
+                for name, dirs in profiles
+            ],
+        }
+        print(json.dumps(report, indent=2))  # ruff:ignore[print]  # CLI output
+        return
 
     print(f"-- platformdirs {__version__} --")  # ruff:ignore[print]  # CLI output
-
-    print("-- app dirs (with optional 'version')")  # ruff:ignore[print]  # CLI output
-    _print_dirs(PlatformDirs(app_name, app_author, version="1.0"))
-
-    print("\n-- app dirs (without optional 'version')")  # ruff:ignore[print]  # CLI output
-    _print_dirs(PlatformDirs(app_name, app_author))
-
-    print("\n-- app dirs (without optional 'appauthor')")  # ruff:ignore[print]  # CLI output
-    _print_dirs(PlatformDirs(app_name))
-
-    print("\n-- app dirs (with disabled 'appauthor')")  # ruff:ignore[print]  # CLI output
-    _print_dirs(PlatformDirs(app_name, appauthor=False))
+    for index, (name, dirs) in enumerate(profiles):
+        prefix = "\n" if index else ""
+        print(f"{prefix}-- app dirs ({name})")  # ruff:ignore[print]  # CLI output
+        _print_dirs(dirs)
 
 
 def _print_dirs(dirs: PlatformDirsABC) -> None:
@@ -76,4 +88,8 @@ def _dir_or_error(dirs: PlatformDirsABC, prop: str) -> str:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        description="Show the directories platformdirs resolves for an example application."
+    )
+    parser.add_argument("--json", action="store_true", help="print the report as JSON")
+    main(output_json=parser.parse_args().json)

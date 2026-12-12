@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import json
 import sys
 from subprocess import check_output  # ruff:ignore[suspicious-subprocess-import]  # CLI subprocess test
 from typing import TYPE_CHECKING, Final
@@ -27,6 +28,18 @@ def test_run_as_module() -> None:
     assert out.startswith(f"-- platformdirs {__version__} --")
     for prop in PROPS:
         assert prop in out
+
+
+def test_run_as_module_json() -> None:
+    report = json.loads(check_output([sys.executable, "-m", "platformdirs", "--json"], text=True))
+    assert report["version"] == __version__
+    assert [profile["name"] for profile in report["profiles"]] == [
+        "with optional 'version'",
+        "without optional 'version'",
+        "without optional 'appauthor'",
+        "with disabled 'appauthor'",
+    ]
+    assert all(set(profile["directories"]) == set(PROPS) for profile in report["profiles"])
 
 
 @pytest.mark.usefixtures("_unknown_home", "_clear_xdg_env")
