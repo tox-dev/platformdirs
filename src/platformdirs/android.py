@@ -118,27 +118,27 @@ class Android(PlatformDirsABC):  # ruff:ignore[too-many-public-methods]  # full 
     @property
     def user_desktop_dir(self) -> str:
         """Desktop directory tied to the user e.g. ``/storage/emulated/0/Documents/Desktop``."""
-        return f"{_shared_storage()}/Documents/Desktop"
+        return f"{_android_public_folder('Documents').rstrip('/')}/Desktop"
 
     @property
     def user_projects_dir(self) -> str:
         """Projects directory tied to the user e.g. ``/storage/emulated/0/Documents/Projects``."""
-        return f"{_shared_storage()}/Documents/Projects"
+        return f"{_android_public_folder('Documents').rstrip('/')}/Projects"
 
     @property
     def user_publicshare_dir(self) -> str:
         """Public share directory tied to the user e.g. ``/storage/emulated/0/Documents/Public``."""
-        return f"{_shared_storage()}/Documents/Public"
+        return f"{_android_public_folder('Documents').rstrip('/')}/Public"
 
     @property
     def user_templates_dir(self) -> str:
         """Templates directory tied to the user e.g. ``/storage/emulated/0/Documents/Templates``."""
-        return f"{_shared_storage()}/Documents/Templates"
+        return f"{_android_public_folder('Documents').rstrip('/')}/Templates"
 
     @property
     def user_fonts_dir(self) -> str:
         """Fonts directory tied to the user e.g. ``/storage/emulated/0/Documents/fonts``."""
-        return f"{_shared_storage()}/Documents/fonts"
+        return f"{_android_public_folder('Documents').rstrip('/')}/fonts"
 
     @property
     def user_preference_dir(self) -> str:
@@ -199,12 +199,9 @@ def _android_public_folder(name: str) -> str:
 
         with suppress(JavaException):
             return autoclass("android.os.Environment").getExternalStoragePublicDirectory(name).getAbsolutePath()
-    return f"{_shared_storage()}/{name}"
-
-
-def _shared_storage() -> str:
     # Android mounts each user's shared storage at /storage/emulated/<user id>, and an app sees only its own user's.
-    return f"/storage/emulated/{(match['user'] if (match := _USER_ID.search(android_folder() or '')) else '0')}"
+    user = match["user"] if (match := _USER_ID.search(android_folder() or "")) else "0"
+    return f"/storage/emulated/{user}/{name}"
 
 
 _USER_ID: Final[re.Pattern[str]] = re.compile(
