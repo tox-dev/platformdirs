@@ -10,6 +10,7 @@ import pytest
 from platformdirs import __version__
 from platformdirs.__main__ import PROPS, main
 from platformdirs.unix import Unix
+from platformdirs.windows import Windows, get_win_folder_from_env_vars
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -55,6 +56,25 @@ def test_run_prints_permission_error_and_continues(
     )
     # every report section continues past the failing property
     assert capsys.readouterr().out.splitlines().count(f"user_runtime_dir: {error}; set XDG_RUNTIME_DIR instead") == 4
+
+
+def test_run_prints_missing_windows_environment_and_continues(
+    mocker: MockerFixture, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    mocker.patch("platformdirs.__main__.PlatformDirs", Windows)
+    mocker.patch("platformdirs.windows._RESOLVE_WIN_FOLDER", get_win_folder_from_env_vars)
+    for variable in ("LOCALAPPDATA", "USERPROFILE", "WIN_PD_OVERRIDE_LOCAL_APPDATA", "WIN_PD_OVERRIDE_PERSONAL"):
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roaming"))
+    monkeypatch.setenv("ALLUSERSPROFILE", str(tmp_path / "shared"))
+    monkeypatch.setenv("WIN_PD_OVERRIDE_COMMON_APPDATA", str(tmp_path / "shared"))
+
+    main()
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines.count("user_data_dir: Unset environment variable: LOCALAPPDATA") == 4
+    assert lines.count("user_documents_dir: 'USERPROFILE'") == 4
+    assert sum(line.startswith("site_data_dir: ") for line in lines) == 4
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="XDG runtime paths are POSIX paths")
