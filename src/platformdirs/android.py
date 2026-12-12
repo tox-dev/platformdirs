@@ -90,11 +90,6 @@ class Android(PlatformDirsABC):  # ruff:ignore[too-many-public-methods]  # full 
         return path
 
     @property
-    def user_documents_dir(self) -> str:
-        """Documents directory tied to the user e.g. ``/storage/emulated/0/Documents``."""
-        return _android_public_folder("Documents")
-
-    @property
     def user_downloads_dir(self) -> str:
         """Downloads directory tied to the user e.g. ``/storage/emulated/0/Download``."""
         return _android_public_folder("Download")
@@ -118,27 +113,35 @@ class Android(PlatformDirsABC):  # ruff:ignore[too-many-public-methods]  # full 
     @property
     def user_desktop_dir(self) -> str:
         """Desktop directory tied to the user e.g. ``/storage/emulated/0/Documents/Desktop``."""
-        return f"{_android_public_folder('Documents').rstrip('/')}/Desktop"
+        return self._documents_subdir("Desktop")
+
+    def _documents_subdir(self, name: str) -> str:
+        return f"{self.user_documents_dir.rstrip('/')}/{name}"
+
+    @property
+    def user_documents_dir(self) -> str:
+        """Documents directory tied to the user e.g. ``/storage/emulated/0/Documents``."""
+        return _android_public_folder("Documents")
 
     @property
     def user_projects_dir(self) -> str:
         """Projects directory tied to the user e.g. ``/storage/emulated/0/Documents/Projects``."""
-        return f"{_android_public_folder('Documents').rstrip('/')}/Projects"
+        return self._documents_subdir("Projects")
 
     @property
     def user_publicshare_dir(self) -> str:
         """Public share directory tied to the user e.g. ``/storage/emulated/0/Documents/Public``."""
-        return f"{_android_public_folder('Documents').rstrip('/')}/Public"
+        return self._documents_subdir("Public")
 
     @property
     def user_templates_dir(self) -> str:
         """Templates directory tied to the user e.g. ``/storage/emulated/0/Documents/Templates``."""
-        return f"{_android_public_folder('Documents').rstrip('/')}/Templates"
+        return self._documents_subdir("Templates")
 
     @property
     def user_fonts_dir(self) -> str:
         """Fonts directory tied to the user e.g. ``/storage/emulated/0/Documents/fonts``."""
-        return f"{_android_public_folder('Documents').rstrip('/')}/fonts"
+        return self._documents_subdir("fonts")
 
     @property
     def user_preference_dir(self) -> str:
