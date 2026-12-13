@@ -557,11 +557,14 @@ in ``/mnt/expand``. If neither finds the folder, ``platformdirs`` uses the Unix 
 
 App directories sit in the package folder, and Android removes them when the user uninstalls the app.
 
-Media directories point to the shared storage of the Android user the app runs as, ``/storage/emulated/<user id>``:
-``Documents``, ``Download``, ``Pictures``, ``Movies`` and ``Music``. Android lets an app without All Files Access create
-top-level shared folders only from its standard list, so the desktop, projects, public share, templates and fonts
-directories sit under ``Documents``, such as ``Documents/Desktop``. App-private directories don't require storage
-permissions; external storage access requires appropriate Android permissions.
+``platformdirs`` uses ``pyjnius`` to find the user's ``Documents``, ``Download``, ``Pictures``, ``Movies`` and
+``Music`` directories. If ``pyjnius`` is unavailable or Android raises a Java exception, ``platformdirs`` places these
+directories under ``/storage/emulated/<user id>``.
+
+Android limits the top-level shared folders an app can create without All Files Access. The desktop, projects, public
+share, templates and fonts directories therefore follow the user's ``Documents`` path. For example, if Android reports
+``/mnt/shared/Documents``, the desktop path is ``/mnt/shared/Documents/Desktop``. External storage may require
+storage permissions. An app needs no storage permissions for its private directories.
 
 **Shell environments**: Android apps like `Termux <https://termux.dev>`_ and Pydroid that function as Linux shells are
 detected by the presence of the ``SHELL`` or ``PREFIX`` environment variable. In these environments, ``platformdirs``
