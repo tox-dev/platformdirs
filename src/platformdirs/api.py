@@ -784,6 +784,9 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     def find_runtime_file(self, name: str | os.PathLike[str]) -> Path | None:
         """Like :meth:`find_config_file`, searching :meth:`iter_runtime_paths`.
 
+        On Unix, if the search includes a missing ``XDG_RUNTIME_DIR`` whose nearest existing parent denies write or
+        search access, also check the fallback used by :meth:`place_runtime_file`.
+
         :param name: see :meth:`find_config_file`.
 
         :returns: the first ``name`` file in the runtime paths, or ``None`` when no directory holds one.
@@ -796,6 +799,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def find_runtime_files(self, name: str | os.PathLike[str]) -> list[Path]:
         """Like :meth:`find_config_files`, searching :meth:`iter_runtime_paths`.
+
+        On Unix the same fallback rules apply as for :meth:`find_runtime_file`.
 
         :param name: see :meth:`find_config_file`.
 

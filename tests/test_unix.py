@@ -1095,32 +1095,32 @@ def test_find_runtime_file_below_rejected_xdg(runtime_temp_dir: Path, monkeypatc
     assert dirs.find_runtime_files("ready") == [placed]
 
 
-@_POSIX_ONLY
-@pytest.mark.usefixtures("runtime_uid")
+_UNPRIVILEGED: typing.Final[pytest.MarkDecorator] = pytest.mark.skipif(
+    sys.platform == "win32" or os.geteuid() == 0, reason="requires an unprivileged POSIX user"
+)
+
+
+@_UNPRIVILEGED
 @pytest.mark.parametrize("ensure_exists", [pytest.param(False, id="lookup"), pytest.param(True, id="ensure-exists")])
-def test_place_and_find_runtime_file_after_fallback(
-    session_dir: Path, temp_dir: Path, monkeypatch: pytest.MonkeyPatch, ensure_exists: bool
-) -> None:
-    mkdir = Path.mkdir
-
-    def deny_override(path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False) -> None:
-        if path == session_dir:
-            raise PermissionError
-        mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
-
-    monkeypatch.setattr(Path, "mkdir", deny_override)
+def test_place_and_find_runtime_file_after_fallback(blocked_session: Path, temp_dir: Path, ensure_exists: bool) -> None:
     with pytest.warns(RuntimeDirWarning):
         placed = Unix("app").place_runtime_file("state")
     assert placed == temp_dir / "app/state"
     placed.touch()
     dirs = Unix("app", ensure_exists=ensure_exists)
     assert (dirs.find_runtime_file("state"), dirs.find_runtime_files("state")) == (placed, [placed])
-    # Only the search looks in the fallback; the lookup still lists the missing override alone.
-    assert list(Unix("app").iter_runtime_dirs()) == [str(session_dir / "app")]
+    assert list(Unix("app").iter_runtime_dirs()) == [str(blocked_session / "app")]
 
 
-@_POSIX_ONLY
-@pytest.mark.usefixtures("session_dir")
+@pytest.fixture
+def blocked_session(runtime_temp_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    _create(parent := runtime_temp_dir / "run", "mode-500")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(session := parent / "user" / "session"))
+    return session
+
+
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
 def test_find_runtime_file_in_system_fallback_of_missing_xdg(
     default_dir: Path, system_root: Path, runtime_uid: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1132,8 +1132,8 @@ def test_find_runtime_file_in_system_fallback_of_missing_xdg(
     assert Unix("app").find_runtime_files("ready") == [Path(f"/run/user/{runtime_uid}/app/ready")]
 
 
-@_POSIX_ONLY
-@pytest.mark.usefixtures("session_dir")
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
 @pytest.mark.filterwarnings("error::platformdirs.RuntimeDirWarning")
 def test_search_of_missing_xdg_creates_no_fallback(temp_dir: Path) -> None:
     assert Unix("app", ensure_exists=True).find_runtime_files("state") == []
@@ -1141,17 +1141,31 @@ def test_search_of_missing_xdg_creates_no_fallback(temp_dir: Path) -> None:
 
 
 @_POSIX_ONLY
-@pytest.mark.usefixtures("runtime_uid")
-def test_search_ignores_fallback_of_existing_xdg(session_dir: Path, temp_dir: Path) -> None:
-    _create(session_dir, "private")
+@pytest.mark.parametrize("kind", ["private", "missing"])
+def test_search_ignores_fallback_of_usable_xdg(session_dir: Path, temp_dir: Path, kind: str) -> None:
+    _create(session_dir, kind)
     _create(temp_dir, "private")
     (temp_dir / "app").mkdir()
     (temp_dir / "app/state").touch()
     assert Unix("app").find_runtime_files("state") == []
+    assert session_dir.exists() is (kind == "private")
 
 
-@_POSIX_ONLY
-@pytest.mark.usefixtures("session_dir")
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
+def test_search_honors_redirected_runtime_dir(temp_dir: Path) -> None:
+    class ProjectDirs(Unix):
+        @property
+        def user_runtime_dir(self) -> str:
+            return str(temp_dir / "project")
+
+    _create(temp_dir, "private")
+    (temp_dir / "state").touch()
+    assert ProjectDirs().find_runtime_files("state") == []
+
+
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
 @pytest.mark.parametrize("kind", ["private", "symlink"])
 def test_search_skips_planted_fallback_of_missing_xdg(temp_dir: Path, foreign: set[Path], kind: str) -> None:
     _create(temp_dir, kind)
@@ -1161,8 +1175,8 @@ def test_search_skips_planted_fallback_of_missing_xdg(temp_dir: Path, foreign: s
     assert (Unix("app").find_runtime_file("state"), Unix("app").find_runtime_files("state")) == (None, [])
 
 
-@_POSIX_ONLY
-@pytest.mark.usefixtures("session_dir")
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
 @pytest.mark.parametrize("mode", [pytest.param(0o770, id="group-writable"), pytest.param(0o777, id="world-writable")])
 def test_search_skips_writable_fallback_of_missing_xdg(temp_dir: Path, mode: int) -> None:
     (temp_dir / "app").mkdir(parents=True)
@@ -1171,14 +1185,17 @@ def test_search_skips_writable_fallback_of_missing_xdg(temp_dir: Path, mode: int
     assert (Unix("app").find_runtime_file("state"), Unix("app").find_runtime_files("state")) == (None, [])
 
 
-@_POSIX_ONLY
-@pytest.mark.usefixtures("runtime_uid")
-@pytest.mark.filterwarnings("ignore::platformdirs.RuntimeDirWarning")
-def test_find_runtime_files_lists_fallback_once(session_dir: Path) -> None:
-    _create(session_dir, "file")
-    placed = Unix("app").place_runtime_file("state")
-    placed.touch()
-    assert Unix("app").find_runtime_files("state") == [placed]
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
+def test_find_runtime_files_lists_fallback_once(temp_dir: Path) -> None:
+    class ExtraDirs(Unix):
+        def iter_runtime_paths(self) -> typing.Iterator[Path]:
+            yield from super().iter_runtime_paths()
+            yield temp_dir
+
+    _create(temp_dir, "private")
+    (temp_dir / "state").touch()
+    assert ExtraDirs().find_runtime_files("state") == [temp_dir / "state"]
 
 
 @_POSIX_ONLY
@@ -1380,9 +1397,9 @@ def test_find_runtime_files_with_xdg_and_no_temp_root(
     assert Unix(appname="app").find_runtime_files("app.sock") == [file]
 
 
-@_POSIX_ONLY
+@_UNPRIVILEGED
 @_NO_TEMP_ROOT
-@pytest.mark.usefixtures("runtime_uid", "session_dir")
+@pytest.mark.usefixtures("runtime_uid", "blocked_session")
 def test_find_runtime_files_with_missing_xdg_and_no_temp_root(
     monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, target: str, error: type[OSError]
 ) -> None:

@@ -1,2 +1,2 @@
-Find runtime files on Unix that ``place_runtime_file`` put in the fallback directory because ``XDG_RUNTIME_DIR`` names a
-missing directory it cannot create. The search skips a fallback that fails the runtime directory checks.
+On Unix, ``find_runtime_file`` and ``find_runtime_files`` now find files in the fallback directory when permissions
+prevent ``place_runtime_file`` from creating a missing ``XDG_RUNTIME_DIR``.

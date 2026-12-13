@@ -523,9 +523,11 @@ If Python finds no temporary directory, it raises :exc:`FileNotFoundError`.
 On Unix, when ``XDG_RUNTIME_DIR`` is set to an absolute path, site lookups and creation use the same checked user
 runtime directory. With root redirection, ``site_runtime_dir`` can look up the inherited path. With ``ensure_exists``,
 it creates a missing base with mode ``0700`` and raises :exc:`PermissionError` if the base or its parents fail validation.
-Runtime file searches skip rejected XDG paths. When ``XDG_RUNTIME_DIR`` names a missing directory, Unix searches also
-look in the fallback that placement would use and skip it if it fails the checks above. Root redirection and test
-isolation search their own directories.
+
+Runtime file searches skip rejected XDG paths. If the search includes a missing ``XDG_RUNTIME_DIR`` and the user lacks
+write or search access to its nearest existing parent, Unix also checks the fallback used by ``place_runtime_file``.
+A writable session keeps its own files separate. Root redirection and test isolation search their own directories.
+
 Test suites that turn warnings into errors and run without a login session can silence the warning with
 ``warnings.filterwarnings("ignore", category=platformdirs.RuntimeDirWarning)``.
 
