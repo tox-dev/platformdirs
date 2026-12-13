@@ -520,7 +520,19 @@ def test_place_file_rejects_name_escaping_the_directory(name: str) -> None:
         _place("config")(name)
 
 
-@pytest.mark.parametrize("name", [pytest.param("", id="empty"), pytest.param(".", id="dot")])
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param("", id="empty"),
+        pytest.param(".", id="dot"),
+        pytest.param("app.toml/", id="trailing-slash"),
+        pytest.param("app.toml\\", id="trailing-backslash"),
+        pytest.param("sub/", id="directory-slash"),
+        pytest.param("sub/.", id="directory-dot"),
+        pytest.param("sub\\.", id="directory-backslash-dot"),
+        pytest.param("app\x00.toml", id="null-byte"),
+    ],
+)
 @pytest.mark.usefixtures("home")
 def test_place_file_rejects_name_without_a_file(name: str) -> None:
     with pytest.raises(ValueError, match=rf"^name must point to a file, got {re.escape(repr(name))}$"):
