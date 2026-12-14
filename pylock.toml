@@ -3190,6 +3190,6 @@ platforms = [
 
 [tool.nab.validation]
 version = 1
-all-inputs-sha256 = "6a4d97e42e10a69a20215ef086350a210c25ff7a99af39fb4a930c8708741d6b"
-selection-inputs-sha256 = "b7f347eeff9f02c3880c08dc6e211592e9cf3f1add586f5c5c0521d76fb6c767"
+all-inputs-sha256 = "21c7b7cabd0fbb7e756c73817d9ce0c0ab7361f6f3741ebb3bbc1ce165a2c2a8"
+selection-inputs-sha256 = "1c2f13b6c7020e0b2d3eae099edc40993d4584d5fc4a0ced661a01d5ea9cefb8"
 contents-sha256 = "cc6af8a359153987661279e40ac8a3979cf202d107c3b6bb6d89d8b47fa29ca0"
