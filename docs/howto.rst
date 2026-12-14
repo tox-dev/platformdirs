@@ -174,8 +174,9 @@ When using the ``version`` parameter, handle migration between versions:
 Merging config from multiple sources
 ====================================
 
-Use :meth:`~platformdirs.api.PlatformDirsABC.iter_config_paths` to load site-wide defaults first, then overlay
-user-specific overrides:
+Use :meth:`~platformdirs.api.PlatformDirsABC.find_config_files` to find regular files in the order given by
+:meth:`~platformdirs.api.PlatformDirsABC.iter_config_paths`. The user directory comes first, so load the files in
+reverse order to let user settings override site-wide defaults:
 
 .. code-block:: python
 
@@ -185,14 +186,10 @@ user-specific overrides:
     dirs = PlatformDirs("MyApp")
     config = {}
 
-    # The iterators yield the user directory first, so apply them in reverse to let it win
-    for config_dir in reversed(list(dirs.iter_config_paths())):
-        config_file = config_dir / "config.json"
-        if config_file.exists():
-            config.update(json.loads(config_file.read_text()))
+    for config_file in reversed(dirs.find_config_files("config.json")):
+        config.update(json.loads(config_file.read_text()))
 
-The same pattern works with :meth:`~platformdirs.api.PlatformDirsABC.iter_data_paths` for data files and
-:meth:`~platformdirs.api.PlatformDirsABC.iter_config_dirs` for string paths.
+The same pattern works with :meth:`~platformdirs.api.PlatformDirsABC.find_data_files` for data files.
 
 Finding a file in user or site directories
 ==========================================
