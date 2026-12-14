@@ -520,23 +520,34 @@ def test_place_file_rejects_name_escaping_the_directory(name: str) -> None:
         _place("config")(name)
 
 
+_WINDOWS_SEPARATOR: Final[pytest.MarkDecorator] = pytest.mark.skipif(
+    sys.platform != "win32", reason="Windows path separator"
+)
+
+
 @pytest.mark.parametrize(
     "name",
     [
         pytest.param("", id="empty"),
         pytest.param(".", id="dot"),
         pytest.param("app.toml/", id="trailing-slash"),
-        pytest.param("app.toml\\", id="trailing-backslash"),
-        pytest.param("sub/", id="directory-slash"),
         pytest.param("sub/.", id="directory-dot"),
-        pytest.param("sub\\.", id="directory-backslash-dot"),
+        pytest.param("sub\\", id="backslash", marks=_WINDOWS_SEPARATOR),
+        pytest.param("sub\\.", id="backslash-dot", marks=_WINDOWS_SEPARATOR),
         pytest.param("app\x00.toml", id="null-byte"),
     ],
 )
-@pytest.mark.usefixtures("home")
-def test_place_file_rejects_name_without_a_file(name: str) -> None:
+def test_place_file_rejects_name_without_a_file(name: str, home: Path) -> None:
     with pytest.raises(ValueError, match=rf"^name must point to a file, got {re.escape(repr(name))}$"):
         _place("config")(name)
+    assert not home.exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Backslashes separate Windows paths")
+@pytest.mark.parametrize("name", [pytest.param("sub\\", id="backslash"), pytest.param("sub\\.", id="backslash-dot")])
+@pytest.mark.usefixtures("home")
+def test_place_file_keeps_literal_backslash(name: str) -> None:
+    assert _place("config")(name).name == name
 
 
 def test_place_file_rejected_name_creates_nothing(home: Path) -> None:

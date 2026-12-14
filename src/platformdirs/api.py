@@ -608,14 +608,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         self, user_path: Callable[[PlatformDirsABC], Path], name: str | os.PathLike[str], *, strict: bool = False
     ) -> Path:
         _ensure_inside_base("name", relative := os.fspath(name))
-        if (
-            not Path(relative).parts
-            or "\x00" in relative
-            or relative.endswith(("/", "\\"))
-            or relative.replace("\\", "/").rsplit("/", 1)[-1] == "."
-        ):
-            # Path drops a trailing separator or dot segment, so the returned path would name a directory, not the
-            # file the caller asked for; a null byte can never appear in a path at all.
+        # Path strips trailing separators and dot segments.
+        if "\x00" in relative or relative.replace(os.sep, "/").rpartition("/")[2] in {"", "."}:
             msg = f"name must point to a file, got {relative!r}"
             raise ValueError(msg)
         # Under ensure_exists the lookup itself would create the user directory with the default mode, not 0o700.
