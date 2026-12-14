@@ -82,10 +82,8 @@ docs = [
   "furo>=2025.12.19",
   "sphinx-autodoc-typehints>=3.9.2",
   "sphinx-copybutton>=0.5.2",
-  "sphinx-design>=0.7",
   "sphinx-llm>=0.4.1,!=1.1",
   "sphinx-sitemap>=2.9",
-  "sphinxcontrib-mermaid>=2",
   "sphinxcontrib-towncrier>=0.5.0a0",
   "sphinxext-opengraph>=0.13",
   "uv>=0.12.22",
@@ -104,7 +102,11 @@ coverage = [
   "coverage[toml]>=7.13.4",
   "diff-cover>=10.2",
 ]
-docs-core = [ "sphinx>=9.1" ]
+docs-core = [
+  "sphinx>=9.1",
+  "sphinx-design>=0.7",
+  "sphinxcontrib-mermaid>=2",
+]
 fix = [
   "pre-commit-uv>=4.2.1",
 ]

@@ -1894,7 +1894,7 @@ sha256 = "87b9cf025112a49be83e18a4d3358dbfec07de0001000b2268b58055a2badbb7"
 [[packages]]
 name = "pyyaml"
 version = "6.0.4"
-marker = "\"dev\" in dependency_groups or \"docs\" in dependency_groups or \"fix\" in dependency_groups"
+marker = "\"dev\" in dependency_groups or \"docs\" in dependency_groups or \"docs-core\" in dependency_groups or \"fix\" in dependency_groups or \"type\" in dependency_groups"
 requires-python = ">=3.10"
 index = "https://pypi.org/simple/"
 
@@ -2383,7 +2383,7 @@ sha256 = "fb543fd386d917746c9a2c50360c7905b605726b9355cd26e9974857afeae06e"
 [[packages]]
 name = "sphinx-design"
 version = "0.8.0"
-marker = "\"dev\" in dependency_groups or \"docs\" in dependency_groups"
+marker = "\"dev\" in dependency_groups or \"docs\" in dependency_groups or \"docs-core\" in dependency_groups or \"type\" in dependency_groups"
 requires-python = ">=3.11"
 dependencies = [
     { name = "sphinx" },
@@ -2625,7 +2625,7 @@ sha256 = "15ca92fe0eec82f0baf91a7efcc51ffacdb605924be6327683a52ebdacb6744c"
 [[packages]]
 name = "sphinxcontrib-mermaid"
 version = "2.1.1"
-marker = "\"dev\" in dependency_groups or \"docs\" in dependency_groups"
+marker = "\"dev\" in dependency_groups or \"docs\" in dependency_groups or \"docs-core\" in dependency_groups or \"type\" in dependency_groups"
 requires-python = ">=3.10"
 dependencies = [
     { name = "jinja2" },
@@ -3190,6 +3190,6 @@ platforms = [
 
 [tool.nab.validation]
 version = 1
-all-inputs-sha256 = "21c7b7cabd0fbb7e756c73817d9ce0c0ab7361f6f3741ebb3bbc1ce165a2c2a8"
-selection-inputs-sha256 = "1c2f13b6c7020e0b2d3eae099edc40993d4584d5fc4a0ced661a01d5ea9cefb8"
-contents-sha256 = "cc6af8a359153987661279e40ac8a3979cf202d107c3b6bb6d89d8b47fa29ca0"
+all-inputs-sha256 = "5ccd318c5bdc36157110098e670849ad570a02f2d9ab0ca29d63ff3e789d7aba"
+selection-inputs-sha256 = "ae43d2ccd5df876f8dacbe2a07f7a7c1593aabd0275ab226849611717d67ef86"
+contents-sha256 = "be592883dc50c1ba8d4f862d5a01cfd54f6e854b63ae9ba01da09b3c9b432249"
