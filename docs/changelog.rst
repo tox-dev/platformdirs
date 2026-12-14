@@ -6,6 +6,40 @@
 
 .. towncrier release notes start
 
+.. _release-4-15-0:
+
+*********************
+ 4.15.0 (2026-12-14)
+*********************
+
+.. _release-4-15-0-changes:
+
+Changes
+=======
+
+- The ``place_*_file`` methods now raise ``ValueError`` for names that contain a null byte or end in a path separator or
+  a ``.`` segment (:pr:`777`) by :user:`allyxzs` and :user:`gaborbernat`.
+
+.. _release-4-15-0-fixed:
+
+Fixed
+=====
+
+- On Android, use the same ``Documents`` path for the desktop, projects, public share, templates and fonts directories
+  as :func:`~platformdirs.user_documents_dir`, even when Android reports a custom location (:pr:`772`) by
+  :user:`cosmoh8sgrass` and :user:`gaborbernat`.
+- On Unix, ``find_runtime_file`` and ``find_runtime_files`` now find files in the fallback directory when permissions
+  prevent ``place_runtime_file`` from creating a missing ``XDG_RUNTIME_DIR`` (:pr:`775`) by :user:`darrenhuai` and
+  :user:`gaborbernat`.
+
+.. _release-4-15-0-documentation:
+
+Documentation
+=============
+
+- Use ``find_config_files`` in the configuration merging example to skip directories named ``config.json`` (:pr:`776`)
+  by :user:`ChinesePrince07`.
+
 .. _release-4-14-10:
 
 **********************
