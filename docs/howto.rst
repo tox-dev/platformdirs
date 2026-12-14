@@ -57,8 +57,10 @@ Directories that already exist keep their mode, and you write the file yourself:
 
 ``place_data_file``, ``place_cache_file``, ``place_state_file``, ``place_log_file`` and ``place_runtime_file`` do the
 same for the matching ``user_*_path``. On Unix, root with ``use_site_for_root`` uses the site path and requests
-mode ``0755`` for missing directories, subject to the umask. A name that is empty, absolute, has a drive or climbs out
-with ``..`` raises :class:`ValueError`.
+mode ``0755`` for missing directories, subject to the umask.
+
+Pass a relative file name such as ``"profiles/default.toml"``. A trailing separator or final ``.`` segment raises
+:class:`ValueError`, as do empty names, absolute paths, drives, ``..`` segments and null bytes.
 
 Handling write errors
 =====================

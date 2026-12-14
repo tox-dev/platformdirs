@@ -596,7 +596,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
         :returns: the path of ``name`` under the user directory.
 
-        :raises ValueError: if ``name`` is empty, absolute, has a drive or climbs out through ``..``.
+        :raises ValueError: if ``name`` is empty, ends with a separator or a ``.`` segment, contains a null byte, is
+            absolute, has a drive or climbs out through ``..``.
         :raises RuntimeError: if the user directory starts with ``~`` because the home directory is unknown.
         :raises OSError: if it cannot create a missing directory, e.g. one on a missing drive or network share.
 
@@ -607,7 +608,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         self, user_path: Callable[[PlatformDirsABC], Path], name: str | os.PathLike[str], *, strict: bool = False
     ) -> Path:
         _ensure_inside_base("name", relative := os.fspath(name))
-        if not Path(relative).parts:
+        # Path strips trailing separators and dot segments.
+        if "\x00" in relative or relative.replace(os.sep, "/").rpartition("/")[2] in {"", "."}:
             msg = f"name must point to a file, got {relative!r}"
             raise ValueError(msg)
         # Under ensure_exists the lookup itself would create the user directory with the default mode, not 0o700.
