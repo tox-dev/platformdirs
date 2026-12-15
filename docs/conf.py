@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 from docutils import nodes
+from sphinx_design.shared import PassthroughTextElement
+from sphinxcontrib.mermaid import mermaid
 
 from platformdirs.version import __version__
 
@@ -75,6 +77,7 @@ markdown_http_base = os.environ.get("READTHEDOCS_CANONICAL_URL", "")
 def setup(app: Sphinx) -> None:
     # Give repeated release categories stable, version-scoped labels.
     app.connect("doctree-read", _label_release_categories, priority=400)
+    app.connect("doctree-resolved", _render_markdown_nodes)
 
 
 def _label_release_categories(app: Sphinx, document: nodes.document) -> None:
@@ -98,3 +101,14 @@ def _label_release_categories(app: Sphinx, document: nodes.document) -> None:
             # Auto labels use the title source; each version needs its own category label.
             section["ids"] = [anchor]
             section[0].rawsource = anchor
+
+
+def _render_markdown_nodes(app: Sphinx, tree: nodes.document, _docname: str) -> None:
+    if app.builder.format != "markdown":
+        return
+    for diagram in tree.findall(mermaid):
+        diagram.replace_self(nodes.literal_block("", diagram["code"], language="mermaid"))
+    for card in tree.findall(PassthroughTextElement):
+        card.replace_self(nodes.paragraph("", "", *card.children))
+    for separator in tree.findall(nodes.abbreviation):
+        separator.replace_self(nodes.Text(separator.astext()))
