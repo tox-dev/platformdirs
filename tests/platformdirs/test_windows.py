@@ -151,6 +151,13 @@ _DEFAULT_PUBLIC: Final[str] = os.path.join("C:\\", "Users", "Public")  # ruff:ig
         ),
         pytest.param({}, _DEFAULT_PUBLIC, id="default"),
         pytest.param({"USERPROFILE": "relative", "HOME": ""}, _DEFAULT_PUBLIC, id="unusable-home"),
+        pytest.param(
+            {"PUBLIC": r"relative\Public", "SYSTEMDRIVE": "E:"},
+            os.path.join("E:\\", "Users", "Public"),  # ruff:ignore[os-path-join]  # host separators
+            id="relative-public",
+        ),
+        pytest.param({"PUBLIC": r"D:Users\Public"}, _DEFAULT_PUBLIC, id="drive-relative-public"),
+        pytest.param({"PUBLIC": "", "SYSTEMDRIVE": "E"}, _DEFAULT_PUBLIC, id="system-drive-without-colon"),
     ],
 )
 def test_get_win_folder_from_env_vars_public(mocker: MockerFixture, env: dict[str, str], expected: str) -> None:
@@ -303,6 +310,30 @@ def test_get_win_folder_from_env_vars_common_programs_empty_programdata(
 ) -> None:
     monkeypatch.setenv("PROGRAMDATA", "")
     monkeypatch.setenv("ALLUSERSPROFILE", all_users_profile)
+    # match host separators
+    expected = os.path.join(expected_base, "Microsoft", "Windows", "Start Menu", "Programs")  # ruff:ignore[os-path-join]
+    assert get_win_folder_from_env_vars("CSIDL_COMMON_PROGRAMS") == expected
+
+
+@pytest.mark.parametrize(
+    ("env", "expected_base"),
+    [
+        pytest.param(
+            {"PROGRAMDATA": r"relative\ProgramData", "ALLUSERSPROFILE": r"D:\ProgramData"},
+            r"D:\ProgramData",
+            id="relative-programdata",
+        ),
+        pytest.param(
+            {"PROGRAMDATA": r"C:ProgramData", "ALLUSERSPROFILE": "relative"},
+            r"C:\ProgramData",
+            id="no-fully-qualified-value",
+        ),
+    ],
+)
+def test_get_win_folder_from_env_vars_common_programs_relative_values(
+    mocker: MockerFixture, env: dict[str, str], expected_base: str
+) -> None:
+    mocker.patch.dict(os.environ, env, clear=True)
     # match host separators
     expected = os.path.join(expected_base, "Microsoft", "Windows", "Start Menu", "Programs")  # ruff:ignore[os-path-join]
     assert get_win_folder_from_env_vars("CSIDL_COMMON_PROGRAMS") == expected
