@@ -1,2 +1,2 @@
-Ignore relative ``PUBLIC``, ``PROGRAMDATA`` and ``ALLUSERSPROFILE`` values on Windows instead of returning paths
-relative to the working directory.
+Skip relative paths in the Windows environment-variable fallback for the public share and shared Start Menu Programs.
+Use ``C:`` for the public share fallback when ``SYSTEMDRIVE`` lacks a drive letter followed by a colon.

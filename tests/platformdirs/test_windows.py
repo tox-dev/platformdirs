@@ -146,17 +146,21 @@ _DEFAULT_PUBLIC: Final[str] = os.path.join("C:\\", "Users", "Public")  # ruff:ig
         pytest.param({"PUBLIC": r"D:\Users\Shared"}, r"D:\Users\Shared", id="public"),
         pytest.param(
             {"PUBLIC": "", "SYSTEMDRIVE": "E:"},
-            os.path.join("E:\\", "Users", "Public"),  # ruff:ignore[os-path-join]  # host separators
+            str(Path("E:\\", "Users", "Public")),
             id="system-drive",
         ),
         pytest.param({}, _DEFAULT_PUBLIC, id="default"),
         pytest.param({"USERPROFILE": "relative", "HOME": ""}, _DEFAULT_PUBLIC, id="unusable-home"),
         pytest.param(
             {"PUBLIC": r"relative\Public", "SYSTEMDRIVE": "E:"},
-            os.path.join("E:\\", "Users", "Public"),  # ruff:ignore[os-path-join]  # host separators
+            str(Path("E:\\", "Users", "Public")),
             id="relative-public",
         ),
         pytest.param({"PUBLIC": r"D:Users\Public"}, _DEFAULT_PUBLIC, id="drive-relative-public"),
+        pytest.param({"PUBLIC": r"\Users\Public"}, _DEFAULT_PUBLIC, id="rooted-without-drive"),
+        pytest.param({"PUBLIC": r"\\server\share"}, r"\\server\share", id="unc-public"),
+        pytest.param({"PUBLIC": "D:\\Shared\u00a0"}, "D:\\Shared\u00a0", id="trailing-no-break-space"),
+        pytest.param({"SYSTEMDRIVE": "1:"}, _DEFAULT_PUBLIC, id="non-letter-system-drive"),
         pytest.param({"PUBLIC": "", "SYSTEMDRIVE": "E"}, _DEFAULT_PUBLIC, id="system-drive-without-colon"),
     ],
 )
@@ -299,25 +303,20 @@ def test_get_win_folder_from_env_vars_empty_base(
 
 
 @pytest.mark.parametrize(
-    ("all_users_profile", "expected_base"),
-    [
-        pytest.param(r"D:\ProgramData", r"D:\ProgramData", id="all_users_profile"),
-        pytest.param("", r"C:\ProgramData", id="default"),
-    ],
-)
-def test_get_win_folder_from_env_vars_common_programs_empty_programdata(
-    monkeypatch: pytest.MonkeyPatch, all_users_profile: str, expected_base: str
-) -> None:
-    monkeypatch.setenv("PROGRAMDATA", "")
-    monkeypatch.setenv("ALLUSERSPROFILE", all_users_profile)
-    # match host separators
-    expected = os.path.join(expected_base, "Microsoft", "Windows", "Start Menu", "Programs")  # ruff:ignore[os-path-join]
-    assert get_win_folder_from_env_vars("CSIDL_COMMON_PROGRAMS") == expected
-
-
-@pytest.mark.parametrize(
     ("env", "expected_base"),
     [
+        pytest.param(
+            {"PROGRAMDATA": r"D:\ProgramData", "ALLUSERSPROFILE": r"E:\ProgramData"},
+            r"D:\ProgramData",
+            id="programdata-precedes-all-users-profile",
+        ),
+        pytest.param({"ALLUSERSPROFILE": r"D:\ProgramData"}, r"D:\ProgramData", id="programdata-unset"),
+        pytest.param(
+            {"PROGRAMDATA": "", "ALLUSERSPROFILE": r"D:\ProgramData"},
+            r"D:\ProgramData",
+            id="programdata-empty",
+        ),
+        pytest.param({"PROGRAMDATA": "", "ALLUSERSPROFILE": ""}, r"C:\ProgramData", id="both-empty"),
         pytest.param(
             {"PROGRAMDATA": r"relative\ProgramData", "ALLUSERSPROFILE": r"D:\ProgramData"},
             r"D:\ProgramData",
@@ -326,17 +325,22 @@ def test_get_win_folder_from_env_vars_common_programs_empty_programdata(
         pytest.param(
             {"PROGRAMDATA": r"C:ProgramData", "ALLUSERSPROFILE": "relative"},
             r"C:\ProgramData",
-            id="no-fully-qualified-value",
+            id="both-relative",
+        ),
+        pytest.param(
+            {"PROGRAMDATA": "D:\\Shared\u00a0"},
+            "D:\\Shared\u00a0",
+            id="trailing-no-break-space",
         ),
     ],
 )
-def test_get_win_folder_from_env_vars_common_programs_relative_values(
+def test_get_win_folder_from_env_vars_common_programs(
     mocker: MockerFixture, env: dict[str, str], expected_base: str
 ) -> None:
     mocker.patch.dict(os.environ, env, clear=True)
-    # match host separators
-    expected = os.path.join(expected_base, "Microsoft", "Windows", "Start Menu", "Programs")  # ruff:ignore[os-path-join]
-    assert get_win_folder_from_env_vars("CSIDL_COMMON_PROGRAMS") == expected
+    assert get_win_folder_from_env_vars("CSIDL_COMMON_PROGRAMS") == str(
+        Path(expected_base, "Microsoft", "Windows", "Start Menu", "Programs")
+    )
 
 
 def test_get_win_folder_if_csidl_name_not_env_var_returns_none() -> None:
