@@ -6,6 +6,28 @@
 
 .. towncrier release notes start
 
+.. _release-4-15-1:
+
+*********************
+ 4.15.1 (2026-12-15)
+*********************
+
+.. _release-4-15-1-documentation:
+
+Documentation
+=============
+
+- Preserve Mermaid diagrams, card titles and keyword-only separators in the Markdown documentation (:pr:`779`) by
+  :user:`gaborbernat`.
+
+.. _release-4-15-1-packaging:
+
+Packaging
+=========
+
+- Distribution packagers can set ``PYTHON_SBOM_DISABLE=1`` to build wheels without installing ``python-sbom``
+  (:pr:`779`) by :user:`gaborbernat`.
+
 .. _release-4-15-0:
 
 *********************
