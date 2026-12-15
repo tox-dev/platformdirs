@@ -230,6 +230,22 @@ def test_app_argument_escaping_base_is_rejected_on_assignment(field: str, value:
         setattr(dirs, field, value)
 
 
+@pytest.mark.parametrize("field", _APP_FIELDS)
+def test_app_argument_with_null_byte_is_rejected(field: str) -> None:
+    value = "a\x00b"
+    args = {"appname": "app", "appauthor": "author", "version": "1.0"} | {field: value}
+    with pytest.raises(ValueError, match=rf"^{field} must not contain a null byte, got {re.escape(repr(value))}$"):
+        platformdirs.PlatformDirs(args["appname"], args["appauthor"], args["version"])
+    dirs = platformdirs.PlatformDirs("app", "author", "1.0")
+    with pytest.raises(ValueError, match=rf"^{field} must not contain a null byte, got {re.escape(repr(value))}$"):
+        setattr(dirs, field, value)
+
+
+def test_find_file_rejects_name_with_null_byte() -> None:
+    with pytest.raises(ValueError, match=r"^name must not contain a null byte, got 'app\\x00\.toml'$"):
+        Unix("app").find_config_file("app\x00.toml")
+
+
 @pytest.mark.parametrize(
     ("field", "value", "parts"),
     [
@@ -534,12 +550,17 @@ _WINDOWS_SEPARATOR: Final[pytest.MarkDecorator] = pytest.mark.skipif(
         pytest.param("sub/.", id="directory-dot"),
         pytest.param("sub\\", id="backslash", marks=_WINDOWS_SEPARATOR),
         pytest.param("sub\\.", id="backslash-dot", marks=_WINDOWS_SEPARATOR),
-        pytest.param("app\x00.toml", id="null-byte"),
     ],
 )
 def test_place_file_rejects_name_without_a_file(name: str, home: Path) -> None:
     with pytest.raises(ValueError, match=rf"^name must point to a file, got {re.escape(repr(name))}$"):
         _place("config")(name)
+    assert not home.exists()
+
+
+def test_place_file_rejects_name_with_null_byte(home: Path) -> None:
+    with pytest.raises(ValueError, match=r"^name must not contain a null byte, got 'app\\x00\.toml'$"):
+        _place("config")("app\x00.toml")
     assert not home.exists()
 
 
