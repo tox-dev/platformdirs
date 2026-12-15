@@ -45,6 +45,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     ) -> None:
         """Create a new platform directory.
 
+        A null byte in ``appname``, ``appauthor`` or ``version`` raises :class:`ValueError` here and on assignment.
+
         :param appname: See `appname`.
         :param appauthor: See `appauthor`.
         :param version: See `version`.

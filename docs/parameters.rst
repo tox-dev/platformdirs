@@ -54,6 +54,9 @@ class.
  Details
 *********
 
+A null byte in ``appname``, ``appauthor`` or ``version`` raises ``ValueError`` on all platforms, both when passed as an
+argument and when assigned to an existing instance.
+
 ``appname``
 ===========
 
@@ -97,7 +100,7 @@ Set to ``False`` to suppress the author directory entirely:
     >>> user_data_dir("SuperApp", False)  # on Windows
     'C:\\Users\\trentm\\AppData\\Local\\SuperApp'
 
-On non-Windows platforms, ``appauthor`` is ignored.
+Only Windows uses ``appauthor`` to build paths.
 
 **Type**: ``str | Literal[False] | None``
 
