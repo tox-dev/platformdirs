@@ -479,7 +479,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def _select_site_dirs(self, dirs: list[str]) -> str:
         # Site lists are built without touching the disk, so ensure_exists only creates what the caller gets back.
-        selected = dirs if self.multipath else dirs[:1]
+        # An XDG variable can repeat a directory, and the iter_*_dirs methods already skip the repeats.
+        selected = list(_unique(dirs)) if self.multipath else dirs[:1]
         if self.multipath and any(os.pathsep in path for path in selected):
             # Callers split the joined string on os.pathsep, so a separator inside one entry reads as two directories.
             msg = f"multipath cannot join site directories that contain {os.pathsep!r}, got {selected!r}"

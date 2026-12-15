@@ -1954,6 +1954,25 @@ def test_site_applications_path_multipath_returns_first_path(monkeypatch: pytest
     assert Unix(multipath=True).site_applications_path == Path("/custom/first/applications")
 
 
+@pytest.mark.parametrize("dirs_class", [pytest.param(Unix, id="unix"), pytest.param(MacOS, id="macos")])
+@pytest.mark.parametrize(
+    ("prop", "suffix"),
+    [
+        pytest.param("site_data_dir", "foo", id="data"),
+        pytest.param("site_config_dir", "foo", id="config"),
+        pytest.param("site_applications_dir", "applications", id="applications"),
+    ],
+)
+def test_site_dirs_multipath_skips_duplicate_entries(
+    monkeypatch: pytest.MonkeyPatch, dirs_class: type[Unix | MacOS], prop: str, suffix: str
+) -> None:
+    value = os.pathsep.join(("/custom/first", "/custom/second", "/custom/first/", "/custom/./second"))
+    monkeypatch.setenv("XDG_DATA_DIRS", value)
+    monkeypatch.setenv("XDG_CONFIG_DIRS", value)
+    expected = os.pathsep.join((f"/custom/first{os.sep}{suffix}", f"/custom/second{os.sep}{suffix}"))
+    assert getattr(dirs_class(appname="foo", multipath=True), prop) == expected
+
+
 def test_user_media_dir_from_user_dirs_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("XDG_DOCUMENTS_DIR", raising=False)
     config_dir = tmp_path / ".config"
