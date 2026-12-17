@@ -45,6 +45,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     ) -> None:
         """Create a new platform directory.
 
+        A null byte in ``appname``, ``appauthor`` or ``version`` raises :class:`ValueError` here and on assignment.
+
         :param appname: See `appname`.
         :param appauthor: See `appauthor`.
         :param version: See `version`.
@@ -618,7 +620,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     ) -> Path:
         _ensure_inside_base("name", relative := os.fspath(name))
         # Path strips trailing separators and dot segments.
-        if "\x00" in relative or relative.replace(os.sep, "/").rpartition("/")[2] in {"", "."}:
+        if relative.replace(os.sep, "/").rpartition("/")[2] in {"", "."}:
             msg = f"name must point to a file, got {relative!r}"
             raise ValueError(msg)
         # Under ensure_exists the lookup itself would create the user directory with the default mode, not 0o700.
@@ -689,7 +691,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
         :returns: the file, or ``None`` when no directory holds one.
 
-        :raises ValueError: if ``name`` is absolute, has a drive or climbs out with ``..``.
+        :raises ValueError: if ``name`` contains a null byte, is absolute, has a drive or climbs out with ``..``.
 
         """
         return next(self._find_files(lambda dirs: dirs.iter_config_paths(), name), None)
@@ -824,6 +826,9 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 def _ensure_inside_base(name: str, value: str | Literal[False] | None) -> None:
     if not value:
         return
+    if "\x00" in value:
+        msg = f"{name} must not contain a null byte, got {value!r}"
+        raise ValueError(msg)
     # os.path.join discards the base when a later component has a root or a drive, and ``..`` climbs out of it.
     drive, tail = os.path.splitdrive(value)
     if drive or tail.startswith(("/", "\\")) or ".." in tail.replace("\\", "/").split("/"):

@@ -195,38 +195,36 @@ _APP_FIELDS: Final[list[pytest.ParameterSet]] = [
     pytest.param("appauthor", id="appauthor"),
     pytest.param("version", id="version"),
 ]
-_ESCAPING_VALUES: Final[list[pytest.ParameterSet]] = [
-    pytest.param("../evil", id="parent"),
-    pytest.param("nested/../../evil", id="nested-parent"),
-    pytest.param("..\\evil", id="backslash-parent"),
-    pytest.param("/evil", id="rooted"),
-    pytest.param("\\evil", id="backslash-rooted"),
-    pytest.param("//server/share/evil", id="unc"),
+_INVALID_APP_VALUES: Final[list[pytest.ParameterSet]] = [
+    pytest.param("../evil", "must stay inside the base directory", id="parent"),
+    pytest.param("nested/../../evil", "must stay inside the base directory", id="nested-parent"),
+    pytest.param("..\\evil", "must stay inside the base directory", id="backslash-parent"),
+    pytest.param("/evil", "must stay inside the base directory", id="rooted"),
+    pytest.param("\\evil", "must stay inside the base directory", id="backslash-rooted"),
+    pytest.param("//server/share/evil", "must stay inside the base directory", id="unc"),
     pytest.param(
         "C:/evil",
+        "must stay inside the base directory",
         marks=pytest.mark.skipif(sys.platform != "win32", reason="drive letters only exist on Windows"),
         id="drive",
     ),
+    pytest.param("a\x00b", "must not contain a null byte", id="null-byte"),
 ]
 
 
 @pytest.mark.parametrize("field", _APP_FIELDS)
-@pytest.mark.parametrize("value", _ESCAPING_VALUES)
-def test_app_argument_escaping_base_is_rejected(field: str, value: str) -> None:
+@pytest.mark.parametrize(("value", "reason"), _INVALID_APP_VALUES)
+def test_invalid_app_argument_is_rejected(field: str, value: str, reason: str) -> None:
     args = {"appname": "app", "appauthor": "author", "version": "1.0"} | {field: value}
-    with pytest.raises(
-        ValueError, match=rf"^{field} must stay inside the base directory, got {re.escape(repr(value))}$"
-    ):
+    with pytest.raises(ValueError, match=rf"^{field} {reason}, got {re.escape(repr(value))}$"):
         platformdirs.PlatformDirs(args["appname"], args["appauthor"], args["version"])
 
 
 @pytest.mark.parametrize("field", _APP_FIELDS)
-@pytest.mark.parametrize("value", _ESCAPING_VALUES)
-def test_app_argument_escaping_base_is_rejected_on_assignment(field: str, value: str) -> None:
+@pytest.mark.parametrize(("value", "reason"), _INVALID_APP_VALUES)
+def test_invalid_app_argument_is_rejected_on_assignment(field: str, value: str, reason: str) -> None:
     dirs = platformdirs.PlatformDirs("app", "author", "1.0")
-    with pytest.raises(
-        ValueError, match=rf"^{field} must stay inside the base directory, got {re.escape(repr(value))}$"
-    ):
+    with pytest.raises(ValueError, match=rf"^{field} {reason}, got {re.escape(repr(value))}$"):
         setattr(dirs, field, value)
 
 
@@ -534,12 +532,17 @@ _WINDOWS_SEPARATOR: Final[pytest.MarkDecorator] = pytest.mark.skipif(
         pytest.param("sub/.", id="directory-dot"),
         pytest.param("sub\\", id="backslash", marks=_WINDOWS_SEPARATOR),
         pytest.param("sub\\.", id="backslash-dot", marks=_WINDOWS_SEPARATOR),
-        pytest.param("app\x00.toml", id="null-byte"),
     ],
 )
 def test_place_file_rejects_name_without_a_file(name: str, home: Path) -> None:
     with pytest.raises(ValueError, match=rf"^name must point to a file, got {re.escape(repr(name))}$"):
         _place("config")(name)
+    assert not home.exists()
+
+
+def test_place_file_rejects_name_with_null_byte(home: Path) -> None:
+    with pytest.raises(ValueError, match=r"^name must not contain a null byte, got 'app\\x00\.toml'$"):
+        _place("config")("app\x00.toml")
     assert not home.exists()
 
 
@@ -757,6 +760,16 @@ def test_find_keeps_ensure_exists_on_the_instance(dirs: Unix) -> None:
     dirs.ensure_exists = True
     dirs.find_config_file("app.toml")
     assert dirs.ensure_exists is True
+
+
+@pytest.mark.parametrize("suffix", _SUFFIXES)
+@pytest.mark.parametrize(
+    "name",
+    [pytest.param("app\x00.toml", id="string"), pytest.param(Path("app\x00.toml"), id="path-like")],
+)
+def test_find_rejects_name_with_null_byte(dirs: Unix, suffix: str, name: str | Path) -> None:
+    with pytest.raises(ValueError, match=r"^name must not contain a null byte, got 'app\\x00\.toml'$"):
+        getattr(dirs, f"find_config_{suffix}")(name)
 
 
 @pytest.mark.parametrize("suffix", _SUFFIXES)
