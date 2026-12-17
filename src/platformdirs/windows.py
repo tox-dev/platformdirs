@@ -287,19 +287,22 @@ def get_win_folder_if_csidl_name_not_env_var(csidl_name: str) -> str | None:
 
     if csidl_name == "CSIDL_PUBLIC":
         # a machine-wide folder, so the user's home says nothing about where it is
-        return os.environ.get("PUBLIC") or os.path.join(  # ruff:ignore[os-path-join]  # preserve path separators
-            f"{os.environ.get('SYSTEMDRIVE') or 'C:'}\\", "Users", "Public"
-        )
+        if public := _fully_qualified_env("PUBLIC"):
+            return public
+        system_drive = os.environ.get("SYSTEMDRIVE", "")
+        drive = system_drive if system_drive[1:] == ":" and system_drive[0] in string.ascii_letters else "C:"
+        return str(Path(f"{drive}\\", "Users", "Public"))
 
     if csidl_name == "CSIDL_COMMON_PROGRAMS":
-        return os.path.join(  # ruff:ignore[os-path-join]  # preserve path separators
-            os.path.normpath(os.environ.get("PROGRAMDATA") or os.environ.get("ALLUSERSPROFILE") or "C:\\ProgramData"),
-            "Microsoft",
-            "Windows",
-            "Start Menu",
-            "Programs",
-        )
+        base = _fully_qualified_env("PROGRAMDATA") or _fully_qualified_env("ALLUSERSPROFILE") or "C:\\ProgramData"
+        return str(Path(os.path.normpath(base), "Microsoft", "Windows", "Start Menu", "Programs"))
     return None
+
+
+def _fully_qualified_env(name: str) -> str | None:
+    value = os.environ.get(name, "")
+    # Normalization can turn .\D:\Users into D:\Users.
+    return value if ntpath.isabs(value) and _is_fully_qualified(value) else None
 
 
 # The registry is a fallback at best, it does not guarantee the right answer for every CSIDL_* name.

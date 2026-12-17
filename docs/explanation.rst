@@ -444,6 +444,14 @@ The override variable name is ``WIN_PD_OVERRIDE_`` followed by the CSIDL suffix:
 path missing a server or share name (``\\server``) or using ``.`` or ``..`` for either name. It strips leading
 whitespace and trailing ASCII whitespace. Other trailing whitespace, such as a no-break space, can end a folder name.
 
+When platformdirs falls back to Windows environment variables, the public share and shared Start Menu Programs folder
+require fully qualified paths.
+
+- For the public share, it uses ``PUBLIC`` or falls back to ``%SystemDrive%\Users\Public``. If ``SystemDrive`` is
+  missing or lacks a drive letter followed by a colon, it uses ``C:\Users\Public``.
+- For shared Start Menu Programs, it checks ``PROGRAMDATA`` and ``ALLUSERSPROFILE`` in that order, then uses
+  ``C:\ProgramData``. It appends ``Microsoft\Windows\Start Menu\Programs`` to the base path.
+
 .. note::
 
     **Windows Store Python (MSIX)**
