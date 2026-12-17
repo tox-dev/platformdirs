@@ -1966,10 +1966,10 @@ def test_site_applications_path_multipath_returns_first_path(monkeypatch: pytest
 def test_site_dirs_multipath_skips_duplicate_entries(
     monkeypatch: pytest.MonkeyPatch, dirs_class: type[Unix | MacOS], prop: str, suffix: str
 ) -> None:
-    value = os.pathsep.join(("/custom/first", "/custom/second", "/custom/first/", "/custom/./second"))
+    value = os.pathsep.join(("/z/./second", "/a/first", "/a/first/", "/z/second"))
     monkeypatch.setenv("XDG_DATA_DIRS", value)
     monkeypatch.setenv("XDG_CONFIG_DIRS", value)
-    expected = os.pathsep.join((f"/custom/first{os.sep}{suffix}", f"/custom/second{os.sep}{suffix}"))
+    expected = os.pathsep.join((f"/z/./second{os.sep}{suffix}", f"/a/first{os.sep}{suffix}"))
     assert getattr(dirs_class(appname="foo", multipath=True), prop) == expected
 
 
