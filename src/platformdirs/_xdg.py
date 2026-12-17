@@ -145,7 +145,7 @@ class XDGMixin(PlatformDirsABC):
     def site_applications_dir(self) -> str:
         """Applications directories shared by users, from ``$XDG_DATA_DIRS`` if set, else platform default."""
         dirs = self._site_applications_dirs
-        return os.pathsep.join(dirs) if self.multipath else dirs[0]
+        return os.pathsep.join(self._unique(dirs)) if self.multipath else dirs[0]
 
     @property
     def _site_applications_dirs(self) -> list[str]:

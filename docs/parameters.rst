@@ -149,7 +149,7 @@ On non-Windows platforms, this parameter is ignored.
 On Unix and macOS, ``multipath=True`` makes ``site_data_dir``, ``site_config_dir``, and ``site_applications_dir`` return
 all their directories joined by ``os.pathsep`` (``:``). The directories come from ``XDG_DATA_DIRS`` or
 ``XDG_CONFIG_DIRS`` when set, or from the platform defaults. On macOS with Homebrew Python, ``site_cache_dir`` also
-joins the Homebrew and system cache directories.
+joins the Homebrew and system cache directories. If a directory occurs more than once, only its first spelling appears.
 
 .. code-block:: pycon
 

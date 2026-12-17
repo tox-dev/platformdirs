@@ -66,7 +66,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
         """
         self.multipath = multipath
-        """An optional parameter which indicates that the entire list of data dirs should be returned.
+        """Return each directory once, in search order, when enabled.
 
         When ``False``, only the first item is returned. Affects ``site_data_dir``, ``site_config_dir`` and
         ``site_applications_dir`` on Unix and macOS, and ``site_cache_dir`` on macOS under Homebrew. All but
@@ -479,7 +479,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def _select_site_dirs(self, dirs: list[str]) -> str:
         # Site lists are built without touching the disk, so ensure_exists only creates what the caller gets back.
-        selected = dirs if self.multipath else dirs[:1]
+        selected = list(self._unique(dirs)) if self.multipath else dirs[:1]
         if self.multipath and any(os.pathsep in path for path in selected):
             # Callers split the joined string on os.pathsep, so a separator inside one entry reads as two directories.
             msg = f"multipath cannot join site directories that contain {os.pathsep!r}, got {selected!r}"
@@ -488,6 +488,15 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
             self._optionally_create_directory(path, private=False, site=True)
         return os.pathsep.join(selected)
 
+    @staticmethod
+    def _unique(dirs: Iterable[str]) -> Iterator[str]:
+        # With ensure_exists, reading ahead would create directories the caller may never request.
+        seen: set[Path] = set()
+        for path in dirs:
+            if (normalized := Path(path)) not in seen:
+                seen.add(normalized)
+                yield path
+
     def iter_config_paths(self) -> Iterator[Path]:
         """:yields: all user and site configuration paths."""
         for path in self.iter_config_dirs():
@@ -495,7 +504,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_config_dirs(self) -> Iterator[str]:
         """:yields: all user and site configuration directories."""
-        yield from _unique(self._iter_config_dirs())
+        yield from self._unique(self._iter_config_dirs())
 
     def _iter_config_dirs(self) -> Iterator[str]:
         if not self._use_site:
@@ -520,7 +529,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_data_dirs(self) -> Iterator[str]:
         """:yields: all user and site data directories."""
-        yield from _unique(self._iter_data_dirs())
+        yield from self._unique(self._iter_data_dirs())
 
     def _iter_data_dirs(self) -> Iterator[str]:
         if not self._use_site:
@@ -534,7 +543,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_cache_dirs(self) -> Iterator[str]:
         """:yields: all user and site cache directories."""
-        yield from _unique(self._iter_cache_dirs())
+        yield from self._unique(self._iter_cache_dirs())
 
     def _iter_cache_dirs(self) -> Iterator[str]:
         if not self._use_site:
@@ -548,7 +557,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_state_dirs(self) -> Iterator[str]:
         """:yields: all user and site state directories."""
-        yield from _unique(self._iter_state_dirs())
+        yield from self._unique(self._iter_state_dirs())
 
     def _iter_state_dirs(self) -> Iterator[str]:
         if not self._use_site:
@@ -562,7 +571,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_log_dirs(self) -> Iterator[str]:
         """:yields: all user and site log directories."""
-        yield from _unique(self._iter_log_dirs())
+        yield from self._unique(self._iter_log_dirs())
 
     def _iter_log_dirs(self) -> Iterator[str]:
         if not self._use_site:
@@ -576,7 +585,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_runtime_dirs(self) -> Iterator[str]:
         """:yields: all user and site runtime directories."""
-        yield from _unique(self._iter_runtime_dirs())
+        yield from self._unique(self._iter_runtime_dirs())
 
     def _iter_runtime_dirs(self) -> Iterator[str]:
         yield self.user_runtime_dir
@@ -827,17 +836,6 @@ def _ensure_home_known(path: str) -> None:
     if path.startswith("~"):
         msg = f"could not determine the home directory, refusing to create {path!r}"
         raise RuntimeError(msg)
-
-
-def _unique(dirs: Iterable[str]) -> Iterator[str]:
-    # :yield: ``dirs`` in order, skipping any directory already yielded.
-    # Lazy on purpose: under ensure_exists reading a site_*_dir creates it, so draining ``dirs`` up front would
-    # create directories for a caller that stops after the first entry.
-    seen: set[Path] = set()
-    for path in dirs:
-        if (normalized := Path(path)) not in seen:
-            seen.add(normalized)
-            yield path
 
 
 class RuntimeDirWarning(UserWarning):  # simplint: ignore[missing-from-all]  # preserve star imports

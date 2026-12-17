@@ -491,8 +491,8 @@ XDG environment variables override the defaults:
 - ``XDG_DATA_DIRS`` (default ``/usr/local/share:/usr/share``)
 - ``XDG_CONFIG_DIRS`` (default ``/etc/xdg``)
 
-When ``multipath=True``, ``site_data_dir`` and ``site_config_dir`` return all paths from the corresponding
-``XDG_*_DIRS`` variable, joined by ``:``.
+When ``multipath=True``, ``site_data_dir`` and ``site_config_dir`` return each path once, in the order it first
+appears in the corresponding ``XDG_*_DIRS`` variable, joined by ``:``.
 
 Writing to ``site_*`` directories typically requires root privileges. Normal users can only read from these locations.
 Root can look up an existing service-owned site directory with ``ensure_exists``. To create a directory or place a
