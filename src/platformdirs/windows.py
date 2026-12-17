@@ -300,7 +300,9 @@ def get_win_folder_if_csidl_name_not_env_var(csidl_name: str) -> str | None:
 
 
 def _fully_qualified_env(name: str) -> str | None:
-    return value if _is_fully_qualified(value := os.environ.get(name, "")) else None
+    value = os.environ.get(name, "")
+    # Normalization can turn .\D:\Users into D:\Users.
+    return value if ntpath.isabs(value) and _is_fully_qualified(value) else None
 
 
 # The registry is a fallback at best, it does not guarantee the right answer for every CSIDL_* name.
