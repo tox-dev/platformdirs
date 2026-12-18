@@ -6,6 +6,31 @@
 
 .. towncrier release notes start
 
+.. _release-4-16-0:
+
+*********************
+ 4.16.0 (2026-12-18)
+*********************
+
+.. _release-4-16-0-changes:
+
+Changes
+=======
+
+- ``appname``, ``appauthor``, ``version`` and names passed to ``find_*_file`` or ``find_*_files`` now raise
+  ``ValueError`` if they contain a null byte (:pr:`782`) by :user:`Anshuman-Singhal` and :user:`gaborbernat`.
+
+.. _release-4-16-0-fixed:
+
+Fixed
+=====
+
+- Drop duplicate entries from multipath site directories when an XDG variable repeats a directory (:pr:`781`) by
+  :user:`Anshuman-Singhal` and :user:`gaborbernat`.
+- Skip relative paths in the Windows environment-variable fallback for the public share and shared Start Menu Programs.
+  Use ``C:`` for the public share fallback when ``SYSTEMDRIVE`` lacks a drive letter followed by a colon (:pr:`783`) by
+  :user:`Anshuman-Singhal` and :user:`gaborbernat`.
+
 .. _release-4-15-1:
 
 *********************
