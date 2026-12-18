@@ -1296,6 +1296,19 @@ def test_use_site_find_runtime_file_bypasses_xdg_runtime_dir(
 
 
 @_POSIX_ONLY
+@pytest.mark.usefixtures("_as_root")
+def test_use_site_find_runtime_file_accepts_public_site_dir_matching_xdg(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
+) -> None:
+    (site := tmp_path / "site").mkdir()
+    site.chmod(0o755)
+    (marker := site / "ready").touch()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(site))
+    mocker.patch("platformdirs.unix._UnixDefaults.site_runtime_dir", str(site))
+    assert unix.Unix(use_site_for_root=True).find_runtime_file("ready") == marker
+
+
+@_POSIX_ONLY
 @pytest.mark.usefixtures("runtime_uid", "session_dir")
 @pytest.mark.filterwarnings("ignore::platformdirs.RuntimeDirWarning")
 def test_find_runtime_file_returns_file_outside_runtime_dirs(mocker: MockerFixture, runtime_temp_dir: Path) -> None:
@@ -1639,6 +1652,17 @@ def test_place_runtime_file_rejects_temp_fallback_of_other_owner(mocker: MockerF
     mocker.patch("platformdirs._runtime.geteuid", return_value=owner + 1, autospec=True)
     with pytest.raises(PermissionError, match=f"owned by uid {owner},"):
         Unix(appname="foo").place_runtime_file("app.sock")
+
+
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("runtime_uid")
+def test_place_runtime_file_rejects_group_writable_subdir(session_dir: Path) -> None:
+    _create(session_dir, "private")
+    _create(session_dir / "app", "private")
+    (sub_dir := session_dir / "app" / "sub").mkdir()
+    sub_dir.chmod(0o775)
+    with pytest.raises(PermissionError, match="writable by another user"):
+        Unix(appname="app").place_runtime_file("sub/app.sock")
 
 
 _MEDIA_DIR_CASES: typing.Final[tuple[tuple[str, str, str], ...]] = (
