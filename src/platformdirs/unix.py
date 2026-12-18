@@ -310,7 +310,7 @@ def _trusted_user_dirs(stream: TextIO) -> bool:
 
 def _resolve_user_dirs_value(entry: re.Match[str]) -> str | None:
     if (single := entry["single"]) is not None:
-        # Single quotes stop every expansion, so "$HOME/Docs" is a relative path and relative paths are ignored.
+        # Single quotes keep $HOME and backslashes literal.
         return single if single.startswith("/") else None
     value = entry["bare"] if entry["quoted"] is None else entry["quoted"]
     if value == "$HOME" or value.startswith("$HOME/"):
@@ -522,8 +522,8 @@ _USER_DIRS_LINE: Final[re.Pattern[str]] = re.compile(
     [ \t]*(?P<key>\w+)[ \t]*=[ \t]*  # KEY=, blanks allowed around the key and after the =
     (?:
         "(?P<quoted>(?:[^"\\]|\\.)*)"  # a double-quoted value with backslash escapes, text after it ignored
-        |'(?P<single>[^'\n]*)'  # or a single-quoted value, where the shell keeps every character as it is
-        |(?P<bare>(?:[^"\s\\]|\\.)(?:[^ \t\n\\]|\\.|\\\Z|[ \t]+(?:[^ \t\n\#\\]|\\.))*)  # or an unquoted value;
+        |'(?P<single>[^'\n]*)'(?:[ \t]+\#|[ \t]*$)  # an embedded apostrophe must not truncate the path
+        |(?P<bare>(?:[^"'\s\\]|\\.)(?:[^ \t\n\\]|\\.|\\\Z|[ \t]+(?:[^ \t\n\#\\]|\\.))*)  # or an unquoted value;
                                                          # a backslash keeps the next character in the word, one that
                                                          # ends the file stays as the shell keeps it, blanks join it
                                                          # only before a word that starts no comment, and each run is

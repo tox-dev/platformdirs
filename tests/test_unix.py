@@ -2847,6 +2847,20 @@ def test_user_dirs_double_quoted_backslashes(
             'XDG_DOCUMENTS_DIR="$HOME/Docs"\nXDG_DOCUMENTS_DIR="Docs"\n', "~/Docs", id="relative-reassignment-ignored"
         ),
         pytest.param('XDG_DOCUMENTS_DIR="$HOME/Docs\n', "~/Documents", id="unterminated-ignored"),
+        pytest.param("XDG_DOCUMENTS_DIR='/srv/Docs'\n", "/srv/Docs", id="single-quoted-absolute"),
+        pytest.param("XDG_DOCUMENTS_DIR='/srv/My Docs' # moved\n", "/srv/My Docs", id="single-quoted-comment"),
+        pytest.param("XDG_DOCUMENTS_DIR='/srv/\\$1'\n", r"/srv/\$1", id="single-quoted-backslash"),
+        pytest.param("XDG_DOCUMENTS_DIR='$HOME/Docs'\n", "~/Documents", id="single-quoted-home"),
+        pytest.param("XDG_DOCUMENTS_DIR='~/Docs'\n", "~/Documents", id="single-quoted-tilde"),
+        pytest.param("XDG_DOCUMENTS_DIR='Docs'\n", "~/Documents", id="single-quoted-relative"),
+        pytest.param("XDG_DOCUMENTS_DIR='/srv/Docs\n", "~/Documents", id="single-quoted-unterminated"),
+        pytest.param("XDG_DOCUMENTS_DIR='/srv/Docs' \t", "/srv/Docs", id="single-quoted-trailing-blanks"),
+        pytest.param(
+            "XDG_DOCUMENTS_DIR=/srv/Old\nXDG_DOCUMENTS_DIR='/srv/O'Brien'\n",
+            "/srv/Old",
+            id="single-quoted-apostrophe",
+        ),
+        pytest.param("XDG_DOCUMENTS_DIR='/srv/Docs'/extra\n", "~/Documents", id="single-quoted-suffix"),
         pytest.param("XDG_DOCUMENTS_DIR=$HOME/Docs\n", "~/Docs", id="unquoted"),
         pytest.param("XDG_DOCUMENTS_DIR=$HOME/Docs # moved\n", "~/Docs", id="unquoted-trailing-comment"),
         pytest.param("XDG_DOCUMENTS_DIR=$HOME/Docs\t#moved\n", "~/Docs", id="unquoted-tab-comment"),
@@ -2872,24 +2886,7 @@ def test_user_dirs_double_quoted_backslashes(
         pytest.param("XDG_DOCUMENTS_DIR=$HOME/Docs\\\n", "~/Docs", id="unquoted-backslash-newline-ends-file"),
     ],
 )
-def test_user_dirs_read_like_xdg_user_dir(content: str, expected: str, tmp_path: Path, user_dirs_file: Path) -> None:
-    user_dirs_file.write_text(content, encoding="utf-8")
-    assert Unix().user_documents_dir == expected.replace("~", str(tmp_path), 1)
-
-
-@pytest.mark.parametrize(
-    ("content", "expected"),
-    [
-        pytest.param("XDG_DOCUMENTS_DIR='/srv/Docs'\n", "/srv/Docs", id="absolute"),
-        pytest.param("XDG_DOCUMENTS_DIR='/srv/My Docs' # moved\n", "/srv/My Docs", id="blank-and-comment"),
-        pytest.param("XDG_DOCUMENTS_DIR='/srv/back\\slash'\n", r"/srv/back\slash", id="backslash-kept"),
-        pytest.param("XDG_DOCUMENTS_DIR='$HOME/Docs'\n", "~/Documents", id="home-not-expanded"),
-        pytest.param("XDG_DOCUMENTS_DIR='~/Docs'\n", "~/Documents", id="tilde-not-expanded"),
-        pytest.param("XDG_DOCUMENTS_DIR='Docs'\n", "~/Documents", id="relative-ignored"),
-        pytest.param("XDG_DOCUMENTS_DIR='unterminated\n", "~/Documents", id="unterminated-ignored"),
-    ],
-)
-def test_user_dirs_single_quoted_values(content: str, expected: str, tmp_path: Path, user_dirs_file: Path) -> None:
+def test_user_dirs_assignments(content: str, expected: str, tmp_path: Path, user_dirs_file: Path) -> None:
     user_dirs_file.write_text(content, encoding="utf-8")
     assert Unix().user_documents_dir == expected.replace("~", str(tmp_path), 1)
 
