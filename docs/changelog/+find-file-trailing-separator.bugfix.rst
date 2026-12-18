@@ -1,1 +1,1 @@
-Stop ``find_*_file`` and ``find_*_files`` from matching a regular file when ``name`` ends with a path separator or a ``.`` segment.
+``find_*_file`` and ``find_*_files`` no longer match ``app.toml`` when asked for ``app.toml/`` or ``app.toml/.``.
