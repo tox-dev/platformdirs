@@ -443,6 +443,7 @@ The override variable name is ``WIN_PD_OVERRIDE_`` followed by the CSIDL suffix:
 ``platformdirs`` ignores a blank value, a path without both a drive and a root (``\shared``, ``D:appdata``), and a UNC
 path missing a server or share name (``\\server``) or using ``.`` or ``..`` for either name. It strips leading
 whitespace and trailing ASCII whitespace. Other trailing whitespace, such as a no-break space, can end a folder name.
+The path must be absolute before normalization, so ``.\D:\appdata`` is ignored.
 
 When platformdirs falls back to Windows environment variables, the public share and shared Start Menu Programs folder
 require fully qualified paths.
