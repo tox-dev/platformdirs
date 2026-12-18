@@ -212,6 +212,9 @@ def get_win_folder(csidl_name: str) -> str:
 
 
 def _is_fully_qualified(path: str) -> bool:
+    # Normalization can turn .\D:\Users into D:\Users.
+    if not ntpath.isabs(path):
+        return False
     norm = ntpath.normpath(path)
     # splitdrive stops at \\?\UNC without a server and always at \\.\UNC, whose prefix would read as server "?" or ".".
     if norm[:7].upper() in {"\\\\?\\UNC", "\\\\.\\UNC"} and norm[7:8] in {"", "\\"}:
@@ -301,8 +304,7 @@ def get_win_folder_if_csidl_name_not_env_var(csidl_name: str) -> str | None:
 
 def _fully_qualified_env(name: str) -> str | None:
     value = os.environ.get(name, "")
-    # Normalization can turn .\D:\Users into D:\Users.
-    return value if ntpath.isabs(value) and _is_fully_qualified(value) else None
+    return value if _is_fully_qualified(value) else None
 
 
 # The registry is a fallback at best, it does not guarantee the right answer for every CSIDL_* name.

@@ -740,6 +740,7 @@ def test_get_win_folder_override(monkeypatch: pytest.MonkeyPatch, csidl_name: st
         pytest.param("   ", id="whitespace_only"),
         pytest.param("appdata", id="relative"),
         pytest.param(r"..\shared", id="parent_relative"),
+        pytest.param(r".\D:\appdata", id="drive_after_dot"),
         pytest.param("D:", id="drive_only"),
         pytest.param(r"\\?\D:", id="extended_drive_only"),
         pytest.param(r"\\?\D:relative", id="extended_drive_relative"),
