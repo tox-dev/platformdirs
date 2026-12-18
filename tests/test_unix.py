@@ -1567,7 +1567,7 @@ def test_without_home_site_dir_applies(dirs_class: type[Unix | MacOS], prop: str
         pytest.param(MacOS, "/home/app-user/Library/Application Support/app", id="macos"),
     ],
 )
-def test_unusable_home_uses_passwd_entry(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_unusable_home_uses_passwd_entry(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     monkeypatch: pytest.MonkeyPatch,
     mocker: MockerFixture,
     pwd: ModuleType,
@@ -1677,7 +1677,7 @@ _MEDIA_DIR_CASES: typing.Final[tuple[tuple[str, str, str], ...]] = (
     ],
 )
 @pytest.mark.parametrize(("key", "prop", "default"), [pytest.param(*case, id=case[1]) for case in _MEDIA_DIR_CASES])
-def test_ensure_exists_creates_configured_media_dir_only(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_ensure_exists_creates_configured_media_dir_only(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     monkeypatch: pytest.MonkeyPatch,
     user_dirs_file: Path,
     tmp_path: Path,
@@ -1702,7 +1702,7 @@ def test_ensure_exists_creates_configured_media_dir_only(  # ruff:ignore[too-man
 @pytest.mark.parametrize("ensure_exists", [pytest.param(True, id="on"), pytest.param(False, id="off")])
 @pytest.mark.parametrize("suffix", ["dir", "path"])
 @pytest.mark.parametrize(("key", "prop"), [pytest.param(key, prop, id=prop) for key, prop, _ in _MEDIA_DIR_CASES])
-def test_ensure_exists_reaches_the_media_function(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_ensure_exists_reaches_the_media_function(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     mocker: MockerFixture,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -1727,7 +1727,7 @@ def test_ensure_exists_reaches_the_media_function(  # ruff:ignore[too-many-argum
     ],
 )
 @pytest.mark.parametrize("source", ["env", "user-dirs"])
-def test_ensure_exists_returns_dangling_media_symlink(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_ensure_exists_returns_dangling_media_symlink(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     monkeypatch: pytest.MonkeyPatch, user_dirs_file: Path, tmp_path: Path, key: str, prop: str, source: str
 ) -> None:
     (link := tmp_path / "media").symlink_to(tmp_path / "unmounted")
@@ -1814,7 +1814,7 @@ def test_iter_data_dirs_creates_only_the_consumed_dir(monkeypatch: pytest.Monkey
     ],
 )
 # parametrized case inputs
-def test_site_dir_ensure_exists_creates_only_the_returned_entries(  # ruff:ignore[too-many-arguments]
+def test_site_dir_ensure_exists_creates_only_the_returned_entries(  # ruff:ignore[too-many-parameters]
     monkeypatch: pytest.MonkeyPatch, posix_tmp_path: str, prop: str, env_var: str, multipath: bool, created: set[str]
 ) -> None:
     monkeypatch.setenv(env_var, f"{posix_tmp_path}/first{os.pathsep}{posix_tmp_path}/second")

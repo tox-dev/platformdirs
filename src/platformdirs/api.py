@@ -32,16 +32,16 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     """
 
-    def __init__(  # ruff:ignore[too-many-arguments, too-many-positional-arguments]  # preserve positional API
+    def __init__(  # ruff:ignore[too-many-parameters, too-many-positional-parameters]  # preserve positional API
         self,
         appname: str | None = None,
         appauthor: str | Literal[False] | None = None,
         version: str | None = None,
-        roaming: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # preserve positional API
-        multipath: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # preserve positional API
-        opinion: bool = True,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # preserve positional API
-        ensure_exists: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # preserve positional API
-        use_site_for_root: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # preserve positional API
+        roaming: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # preserve positional API
+        multipath: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # preserve positional API
+        opinion: bool = True,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # preserve positional API
+        ensure_exists: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # preserve positional API
+        use_site_for_root: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # preserve positional API
     ) -> None:
         """Create a new platform directory.
 
@@ -173,7 +173,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         _ensure_home_known(path)
         self._create_directory(Path(path), private=private, site=site, strict=strict)
 
-    def _create_directory(  # ruff:ignore[no-self-use]  # Unix override hook
+    def _create_directory(  # ruff:ignore[unused-self]  # Unix override hook
         self,
         path: Path,
         *,

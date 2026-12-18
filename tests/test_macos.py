@@ -164,7 +164,7 @@ def test_macos(home: str, params: AppParams, func: str) -> None:
     ],
 )
 @pytest.mark.usefixtures("_clear_xdg_env")
-def test_macos_homebrew(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_macos_homebrew(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     mocker: MockerFixture, home: str, params: AppParams, multipath: bool, site_func: str, prefix: dict[str, str]
 ) -> None:
     mocker.patch("sys.base_prefix", prefix["sys_prefix"])
