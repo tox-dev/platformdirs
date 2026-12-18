@@ -2877,6 +2877,23 @@ def test_user_dirs_read_like_xdg_user_dir(content: str, expected: str, tmp_path:
     assert Unix().user_documents_dir == expected.replace("~", str(tmp_path), 1)
 
 
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        pytest.param("XDG_DOCUMENTS_DIR='/srv/Docs'\n", "/srv/Docs", id="absolute"),
+        pytest.param("XDG_DOCUMENTS_DIR='/srv/My Docs' # moved\n", "/srv/My Docs", id="blank-and-comment"),
+        pytest.param("XDG_DOCUMENTS_DIR='/srv/back\\slash'\n", r"/srv/back\slash", id="backslash-kept"),
+        pytest.param("XDG_DOCUMENTS_DIR='$HOME/Docs'\n", "~/Documents", id="home-not-expanded"),
+        pytest.param("XDG_DOCUMENTS_DIR='~/Docs'\n", "~/Documents", id="tilde-not-expanded"),
+        pytest.param("XDG_DOCUMENTS_DIR='Docs'\n", "~/Documents", id="relative-ignored"),
+        pytest.param("XDG_DOCUMENTS_DIR='unterminated\n", "~/Documents", id="unterminated-ignored"),
+    ],
+)
+def test_user_dirs_single_quoted_values(content: str, expected: str, tmp_path: Path, user_dirs_file: Path) -> None:
+    user_dirs_file.write_text(content, encoding="utf-8")
+    assert Unix().user_documents_dir == expected.replace("~", str(tmp_path), 1)
+
+
 @pytest.mark.parametrize("blank", [pytest.param(" ", id="spaces"), pytest.param("\t", id="tabs")])
 def test_user_dirs_long_unquoted_blank_run_reads_in_linear_time(blank: str, user_dirs_file: Path) -> None:
     user_dirs_file.write_text(f"XDG_DOCUMENTS_DIR=$HOME/Docs{blank * 40_000}x\n", encoding="utf-8")
