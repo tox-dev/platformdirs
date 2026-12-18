@@ -762,6 +762,24 @@ def test_find_keeps_ensure_exists_on_the_instance(dirs: Unix) -> None:
     assert dirs.ensure_exists is True
 
 
+@pytest.mark.parametrize(("suffix", "expected"), _MISSING)
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param("app.toml/", id="trailing-slash"),
+        pytest.param("app.toml/.", id="trailing-dot"),
+        pytest.param("app.toml///", id="multiple-trailing-slashes"),
+        pytest.param("app.toml\\", marks=_WINDOWS_SEPARATOR, id="trailing-backslash"),
+        pytest.param("app.toml\\.", marks=_WINDOWS_SEPARATOR, id="backslash-dot"),
+    ],
+)
+def test_find_does_not_match_file_with_directory_suffix(
+    dirs: Unix, suffix: str, expected: list[Path] | None, name: str
+) -> None:
+    _touch(dirs.user_config_path / "app.toml")
+    assert getattr(dirs, f"find_config_{suffix}")(name) == expected
+
+
 @pytest.mark.parametrize("suffix", _SUFFIXES)
 @pytest.mark.parametrize(
     "name",
@@ -777,6 +795,7 @@ def test_find_rejects_name_with_null_byte(dirs: Unix, suffix: str, name: str | P
     "name",
     [
         pytest.param("../evil", id="parent"),
+        pytest.param("../evil/", id="parent-with-trailing-slash"),
         pytest.param("nested/../../evil", id="nested-parent"),
         pytest.param("..\\evil", id="backslash-parent"),
         pytest.param("/evil", id="rooted"),

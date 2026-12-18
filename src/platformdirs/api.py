@@ -619,8 +619,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         self, user_path: Callable[[PlatformDirsABC], Path], name: str | os.PathLike[str], *, strict: bool = False
     ) -> Path:
         _ensure_inside_base("name", relative := os.fspath(name))
-        # Path strips trailing separators and dot segments.
-        if relative.replace(os.sep, "/").rpartition("/")[2] in {"", "."}:
+        if self._has_directory_suffix(relative):
             msg = f"name must point to a file, got {relative!r}"
             raise ValueError(msg)
         # Under ensure_exists the lookup itself would create the user directory with the default mode, not 0o700.
@@ -631,6 +630,11 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         site = self._use_site
         self._create_directory(path.parent, private=not site, site=site, strict=strict or site)
         return path
+
+    @staticmethod
+    def _has_directory_suffix(relative: str) -> bool:
+        # Path strips trailing separators and dot segments.
+        return relative.replace(os.sep, "/").rpartition("/")[2] in {"", "."}
 
     def place_data_file(self, name: str | os.PathLike[str]) -> Path:
         """Like `place_config_file`, under `user_data_path`.
@@ -687,7 +691,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     def find_config_file(self, name: str | os.PathLike[str]) -> Path | None:
         """Find the first ``name`` file in :meth:`iter_config_paths` order, without creating any directory.
 
-        :param name: path relative to each directory, may contain subdirectories.
+        :param name: path relative to each directory. A trailing separator or final ``.`` segment never matches a file.
 
         :returns: the file, or ``None`` when no directory holds one.
 
@@ -698,6 +702,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def _find_files(self, iter_paths: Callable[[Self], Iterator[Path]], name: str | os.PathLike[str]) -> Iterator[Path]:
         _ensure_inside_base("name", relative := os.fspath(name))
+        if self._has_directory_suffix(relative):
+            return iter(())
         # The iterators create each directory they yield under ensure_exists, and a lookup must only read the disk.
         (lookup := copy(self)).ensure_exists = False
         return (path for directory in iter_paths(lookup) if os.path.isfile(path := directory / relative))  # ruff:ignore[os-path-isfile]  # Path.is_file raises on an unsearchable directory before Python 3.14
