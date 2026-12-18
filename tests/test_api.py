@@ -762,6 +762,30 @@ def test_find_keeps_ensure_exists_on_the_instance(dirs: Unix) -> None:
     assert dirs.ensure_exists is True
 
 
+@pytest.mark.parametrize(
+    ("suffix", "expected"),
+    [pytest.param("file", None, id="single"), pytest.param("files", [], id="all")],
+)
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param("app.toml/", id="trailing-slash"),
+        pytest.param("app.toml/.", id="trailing-dot"),
+        pytest.param("app.toml///", id="multiple-trailing-slashes"),
+        pytest.param(
+            "app.toml\\",
+            marks=pytest.mark.skipif(os.sep != "\\", reason="backslash is only a separator on Windows"),
+            id="trailing-backslash",
+        ),
+    ],
+)
+def test_find_does_not_match_file_with_directory_suffix(
+    dirs: Unix, config_paths: list[Path], suffix: str, expected: list[Path] | None, name: str
+) -> None:
+    _touch(config_paths[0] / "app.toml")
+    assert getattr(dirs, f"find_config_{suffix}")(name) == expected
+
+
 @pytest.mark.parametrize("suffix", _SUFFIXES)
 @pytest.mark.parametrize(
     "name",
