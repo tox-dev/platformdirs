@@ -839,13 +839,6 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         return list(self._find_runtime_files(name))
 
 
-_DEVICE_NAMES: Final[frozenset[str]] = frozenset(
-    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
-    | {f"COM{index}" for index in range(1, 10)}
-    | {f"LPT{index}" for index in range(1, 10)}
-)
-
-
 def _ensure_inside_base(name: str, value: str | Literal[False] | None) -> None:
     if not value:
         return
@@ -864,6 +857,13 @@ def _ensure_home_known(path: str) -> None:
     if path.startswith("~"):
         msg = f"could not determine the home directory, refusing to create {path!r}"
         raise RuntimeError(msg)
+
+
+_DEVICE_NAMES: Final[frozenset[str]] = frozenset(
+    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    | {f"COM{index}" for index in range(1, 10)}
+    | {f"LPT{index}" for index in range(1, 10)}
+)
 
 
 class RuntimeDirWarning(UserWarning):  # simplint: ignore[missing-from-all]  # preserve star imports
