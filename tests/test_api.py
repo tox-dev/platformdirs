@@ -780,6 +780,58 @@ def test_find_does_not_match_file_with_directory_suffix(
     assert getattr(dirs, f"find_config_{suffix}")(name) == expected
 
 
+@pytest.fixture
+def windows_dirs(dirs: Unix, mocker: MockerFixture) -> Unix:
+    mocker.patch("platformdirs.api.sys", autospec=True, platform="win32")
+    return dirs
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param("NUL", id="null"),
+        pytest.param("sub/nul ", id="space"),
+        pytest.param("LPT9.", id="trailing-dot"),
+        pytest.param("com¹", id="superscript"),
+        pytest.param("CONOUT$", id="console"),
+    ],
+)
+def test_place_rejects_windows_device_name(windows_dirs: Unix, name: str) -> None:
+    with pytest.raises(ValueError, match=rf"^name must point to a file, got {re.escape(repr(name))}$"):
+        windows_dirs.place_config_file(name)
+
+
+@pytest.mark.parametrize(("suffix", "expected"), _MISSING)
+def test_find_ignores_windows_device_name(
+    windows_dirs: Unix, suffix: str, expected: list[Path] | None, mocker: MockerFixture
+) -> None:
+    mocker.patch("os.path.isfile", autospec=True, return_value=True)
+    assert getattr(windows_dirs, f"find_config_{suffix}")("NUL") == expected
+
+
+def test_place_rejects_extension_resolving_to_device(windows_dirs: Unix, mocker: MockerFixture) -> None:
+    mocker.patch("platformdirs.api.ntpath", autospec=True).abspath.return_value = r"\\.\NUL"
+    with pytest.raises(ValueError, match=r"^name must point to a file, got 'NUL\.txt'$"):
+        windows_dirs.place_config_file("NUL.txt")
+
+
+@pytest.mark.parametrize("name", ["COM", "COM0", "LPT10", "COM4x"])
+def test_place_accepts_unreserved_port_name(windows_dirs: Unix, name: str) -> None:
+    assert windows_dirs.place_config_file(name) == windows_dirs.user_config_path / name
+
+
+def test_place_accepts_extension_resolving_to_file(windows_dirs: Unix, mocker: MockerFixture) -> None:
+    mocker.patch("platformdirs.api.ntpath", autospec=True).abspath.return_value = r"C:\NUL.txt"
+    assert windows_dirs.place_config_file("NUL.txt") == windows_dirs.user_config_path / "NUL.txt"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows reserves NUL")
+def test_posix_accepts_windows_device_name(dirs: Unix) -> None:
+    path = dirs.place_config_file("NUL")
+    path.touch()
+    assert dirs.find_config_file("NUL") == path
+
+
 @pytest.mark.parametrize("suffix", _SUFFIXES)
 @pytest.mark.parametrize(
     "name",
