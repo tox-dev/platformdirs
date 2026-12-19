@@ -46,7 +46,7 @@ def test_android_app_below_system_directories(tmp_path: Path, monkeypatch: pytes
 @pytest.mark.parametrize("path", ["/data/data/a/files", "/C"])
 @pytest.mark.parametrize("shell", ["/data/data/com.app/files/usr/bin/sh", "/usr/bin/sh", None])
 @pytest.mark.parametrize("prefix", ["/data/data/com.termux/files/usr", None])
-def test_android_active(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_android_active(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     monkeypatch: pytest.MonkeyPatch,
     root: str | None,
     data: str | None,

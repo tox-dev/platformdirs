@@ -102,7 +102,7 @@ def _allows_foreign_owner(info: os.stat_result, parent: os.stat_result) -> bool:
 def _effective_uid() -> int:
     if hasattr(os, "geteuid"):
         return os.geteuid()
-    return getattr(os, "getuid")()  # ruff:ignore[get-attr-with-constant]  # POSIX fallback absent from Windows stubs
+    return getattr(os, "getuid")()  # ruff:ignore[getattr-with-constant]  # POSIX fallback absent from Windows stubs
 
 
 def _check_directory(path: Path, info: os.stat_result, writable: int) -> None:
