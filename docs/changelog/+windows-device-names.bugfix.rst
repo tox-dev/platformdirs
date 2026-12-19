@@ -1,2 +1,2 @@
-Reject Windows device names such as ``NUL`` in the ``place_*_file`` and ``find_*_file`` methods, where the path is the
-device itself and a write to it is silently discarded.
+On Windows, ``place_*_file`` raises ``ValueError`` for device names such as ``NUL``, which discards writes.
+``find_*_file`` and ``find_*_files`` treat those names as missing.

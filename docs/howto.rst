@@ -60,8 +60,9 @@ same for the matching ``user_*_path``. On Unix, root with ``use_site_for_root`` 
 mode ``0755`` for missing directories, subject to the umask.
 
 Pass a relative file name such as ``"profiles/default.toml"``. A trailing separator or final ``.`` segment raises
-:class:`ValueError`, as do empty names, absolute paths, drives, ``..`` segments, null bytes and Windows device
-names such as ``NUL``.
+:class:`ValueError`, as do empty names, absolute paths, drives, ``..`` segments and null bytes.
+On Windows, this also applies to device names such as ``NUL``. A name with an extension such as ``NUL.txt`` raises
+:class:`ValueError` only if Windows resolves it to a device.
 
 Handling write errors
 =====================
@@ -219,8 +220,7 @@ directory, even with ``ensure_exists=True``.
 The name may contain subdirectories. A trailing separator or a final ``.``
 segment refers to a directory, so ``find_config_file("config.toml/")`` returns ``None`` and
 ``find_config_files("config.toml/.")`` returns ``[]``. A null byte, an absolute path, a drive or a ``..`` component
-raises :class:`ValueError`. On Windows a device name such as ``NUL`` never matches, because the path is the device
-rather than a file below the directory.
+raises :class:`ValueError`. On Windows, device names never match.
 
 The same pair exists for data, cache, state, log and runtime
 files, e.g. :meth:`~platformdirs.api.PlatformDirsABC.find_data_file`. A subclass that overrides an ``iter_*_paths``

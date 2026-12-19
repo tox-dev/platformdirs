@@ -4,10 +4,12 @@ from __future__ import annotations
 
 __lazy_modules__ = [
     "copy",
+    "ntpath",
     "pathlib",
     f"{__spec__.parent}._paths",  # ty: ignore[missing-union-attribute]  # imported modules have a spec
 ]
 
+import ntpath
 import os
 import sys
 from abc import ABC, abstractmethod
@@ -19,7 +21,7 @@ from ._paths import create_checked_directories, make_directories
 TYPE_CHECKING = False  #: :data:`typing.TYPE_CHECKING` without importing :mod:`typing` at runtime
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
-    from typing import Final, Literal, Self
+    from typing import Literal, Self
 
 
 class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full directory API  # simplint: ignore[missing-from-all]  # preserve star imports
@@ -607,8 +609,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
         :returns: the path of ``name`` under the user directory.
 
-        :raises ValueError: if ``name`` is empty, ends with a separator or a ``.`` segment, is a device name, contains
-            a null byte, is absolute, has a drive or climbs out through ``..``.
+        :raises ValueError: if ``name`` is empty, ends with a separator or a ``.`` segment, contains a null byte, is
+            absolute, has a drive or climbs out through ``..``. On Windows, a device name also raises this error.
         :raises RuntimeError: if the user directory starts with ``~`` because the home directory is unknown.
         :raises OSError: if it cannot create a missing directory, e.g. one on a missing drive or network share.
 
@@ -619,11 +621,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         self, user_path: Callable[[PlatformDirsABC], Path], name: str | os.PathLike[str], *, strict: bool = False
     ) -> Path:
         _ensure_inside_base("name", relative := os.fspath(name))
-        if self._has_directory_suffix(relative):
+        if not self._is_file_name(relative):
             msg = f"name must point to a file, got {relative!r}"
-            raise ValueError(msg)
-        if self._is_device_name(relative):
-            msg = f"name must not be a device name, got {relative!r}"
             raise ValueError(msg)
         # Under ensure_exists the lookup itself would create the user directory with the default mode, not 0o700.
         (lookup := copy(self)).ensure_exists = False
@@ -635,15 +634,20 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         return path
 
     @staticmethod
-    def _has_directory_suffix(relative: str) -> bool:
+    def _is_file_name(relative: str) -> bool:
         # Path strips trailing separators and dot segments.
-        return relative.replace(os.sep, "/").rpartition("/")[2] in {"", "."}
-
-    @staticmethod
-    def _is_device_name(relative: str) -> bool:
-        # Windows opens a device name below any directory as the device itself, so the path is not a file there.
-        last = relative.replace("\\", "/").rpartition("/")[2]
-        return os.name == "nt" and last.rstrip(" .").upper() in _DEVICE_NAMES
+        if (name := relative.replace(os.sep, "/").rpartition("/")[2]) in {"", "."}:
+            return False
+        if sys.platform != "win32":
+            return True
+        name = name.rstrip(" .").upper()
+        stem = name.partition(".")[0].partition(":")[0].rstrip(" ")
+        if stem in {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} or (
+            stem[:-1] in {"COM", "LPT"} and stem[-1] in "123456789¹²³"
+        ):
+            # Before Windows 11, GetFullPathName also resolves NUL.txt to the NUL device.
+            return name != stem and not ntpath.abspath(name).startswith("\\\\.\\")
+        return True
 
     def place_data_file(self, name: str | os.PathLike[str]) -> Path:
         """Like `place_config_file`, under `user_data_path`.
@@ -700,8 +704,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     def find_config_file(self, name: str | os.PathLike[str]) -> Path | None:
         """Find the first ``name`` file in :meth:`iter_config_paths` order, without creating any directory.
 
-        :param name: path relative to each directory. A trailing separator, final ``.`` segment or device name
-            never matches a file.
+        :param name: path relative to each directory. A trailing separator or final ``.`` segment never matches a file.
+            On Windows, device names never match either.
 
         :returns: the file, or ``None`` when no directory holds one.
 
@@ -712,7 +716,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def _find_files(self, iter_paths: Callable[[Self], Iterator[Path]], name: str | os.PathLike[str]) -> Iterator[Path]:
         _ensure_inside_base("name", relative := os.fspath(name))
-        if self._has_directory_suffix(relative) or self._is_device_name(relative):
+        if not self._is_file_name(relative):
             return iter(())
         # The iterators create each directory they yield under ensure_exists, and a lookup must only read the disk.
         (lookup := copy(self)).ensure_exists = False
@@ -857,13 +861,6 @@ def _ensure_home_known(path: str) -> None:
     if path.startswith("~"):
         msg = f"could not determine the home directory, refusing to create {path!r}"
         raise RuntimeError(msg)
-
-
-_DEVICE_NAMES: Final[frozenset[str]] = frozenset(
-    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
-    | {f"COM{index}" for index in range(1, 10)}
-    | {f"LPT{index}" for index in range(1, 10)}
-)
 
 
 class RuntimeDirWarning(UserWarning):  # simplint: ignore[missing-from-all]  # preserve star imports
