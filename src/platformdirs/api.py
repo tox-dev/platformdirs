@@ -19,7 +19,7 @@ from ._paths import create_checked_directories, make_directories
 TYPE_CHECKING = False  #: :data:`typing.TYPE_CHECKING` without importing :mod:`typing` at runtime
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
-    from typing import Literal, Self
+    from typing import Final, Literal, Self
 
 
 class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full directory API  # simplint: ignore[missing-from-all]  # preserve star imports
@@ -607,8 +607,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
         :returns: the path of ``name`` under the user directory.
 
-        :raises ValueError: if ``name`` is empty, ends with a separator or a ``.`` segment, contains a null byte, is
-            absolute, has a drive or climbs out through ``..``.
+        :raises ValueError: if ``name`` is empty, ends with a separator or a ``.`` segment, is a device name, contains
+            a null byte, is absolute, has a drive or climbs out through ``..``.
         :raises RuntimeError: if the user directory starts with ``~`` because the home directory is unknown.
         :raises OSError: if it cannot create a missing directory, e.g. one on a missing drive or network share.
 
@@ -621,6 +621,9 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         _ensure_inside_base("name", relative := os.fspath(name))
         if self._has_directory_suffix(relative):
             msg = f"name must point to a file, got {relative!r}"
+            raise ValueError(msg)
+        if self._is_device_name(relative):
+            msg = f"name must not be a device name, got {relative!r}"
             raise ValueError(msg)
         # Under ensure_exists the lookup itself would create the user directory with the default mode, not 0o700.
         (lookup := copy(self)).ensure_exists = False
@@ -635,6 +638,12 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     def _has_directory_suffix(relative: str) -> bool:
         # Path strips trailing separators and dot segments.
         return relative.replace(os.sep, "/").rpartition("/")[2] in {"", "."}
+
+    @staticmethod
+    def _is_device_name(relative: str) -> bool:
+        # Windows opens a device name below any directory as the device itself, so the path is not a file there.
+        last = relative.replace("\\", "/").rpartition("/")[2]
+        return os.name == "nt" and last.rstrip(" .").upper() in _DEVICE_NAMES
 
     def place_data_file(self, name: str | os.PathLike[str]) -> Path:
         """Like `place_config_file`, under `user_data_path`.
@@ -691,7 +700,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     def find_config_file(self, name: str | os.PathLike[str]) -> Path | None:
         """Find the first ``name`` file in :meth:`iter_config_paths` order, without creating any directory.
 
-        :param name: path relative to each directory. A trailing separator or final ``.`` segment never matches a file.
+        :param name: path relative to each directory. A trailing separator, final ``.`` segment or device name
+            never matches a file.
 
         :returns: the file, or ``None`` when no directory holds one.
 
@@ -702,7 +712,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def _find_files(self, iter_paths: Callable[[Self], Iterator[Path]], name: str | os.PathLike[str]) -> Iterator[Path]:
         _ensure_inside_base("name", relative := os.fspath(name))
-        if self._has_directory_suffix(relative):
+        if self._has_directory_suffix(relative) or self._is_device_name(relative):
             return iter(())
         # The iterators create each directory they yield under ensure_exists, and a lookup must only read the disk.
         (lookup := copy(self)).ensure_exists = False
@@ -827,6 +837,13 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
         """
         return list(self._find_runtime_files(name))
+
+
+_DEVICE_NAMES: Final[frozenset[str]] = frozenset(
+    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    | {f"COM{index}" for index in range(1, 10)}
+    | {f"LPT{index}" for index in range(1, 10)}
+)
 
 
 def _ensure_inside_base(name: str, value: str | Literal[False] | None) -> None:

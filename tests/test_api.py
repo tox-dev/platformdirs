@@ -780,6 +780,18 @@ def test_find_does_not_match_file_with_directory_suffix(
     assert getattr(dirs, f"find_config_{suffix}")(name) == expected
 
 
+@pytest.mark.parametrize("name", ["NUL", "nul", "con", "COM1", "LPT9", "NUL "])
+@pytest.mark.parametrize(("suffix", "expected"), _MISSING)
+def test_find_and_place_treat_device_name_as_missing(
+    dirs: Unix, suffix: str, expected: list[Path] | None, name: str, mocker: MockerFixture
+) -> None:
+    # Windows opens a device name below a directory as the device itself, so a write to the placed path is discarded.
+    mocker.patch("os.name", "nt")
+    with pytest.raises(ValueError, match=rf"^name must not be a device name, got {re.escape(repr(name))}$"):
+        dirs.place_config_file(name)
+    assert getattr(dirs, f"find_config_{suffix}")(name) == expected
+
+
 @pytest.mark.parametrize("suffix", _SUFFIXES)
 @pytest.mark.parametrize(
     "name",
