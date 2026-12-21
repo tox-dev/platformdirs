@@ -247,9 +247,11 @@ def get_win_folder_from_env_vars(csidl_name: str) -> str:
     if result is not None:
         return result
 
+    if csidl_name == "CSIDL_COMMON_APPDATA":
+        return _common_appdata_from_env()
+
     env_var_name = {
         "CSIDL_APPDATA": "APPDATA",
-        "CSIDL_COMMON_APPDATA": "ALLUSERSPROFILE",
         "CSIDL_LOCAL_APPDATA": "LOCALAPPDATA",
     }.get(csidl_name)
     if env_var_name is None:
@@ -297,9 +299,13 @@ def get_win_folder_if_csidl_name_not_env_var(csidl_name: str) -> str | None:
         return str(Path(f"{drive}\\", "Users", "Public"))
 
     if csidl_name == "CSIDL_COMMON_PROGRAMS":
-        base = _fully_qualified_env("PROGRAMDATA") or _fully_qualified_env("ALLUSERSPROFILE") or "C:\\ProgramData"
-        return str(Path(os.path.normpath(base), "Microsoft", "Windows", "Start Menu", "Programs"))
+        return str(Path(_common_appdata_from_env(), "Microsoft", "Windows", "Start Menu", "Programs"))
     return None
+
+
+def _common_appdata_from_env() -> str:
+    base = _fully_qualified_env("PROGRAMDATA") or _fully_qualified_env("ALLUSERSPROFILE") or "C:\\ProgramData"
+    return os.path.normpath(base)
 
 
 def _fully_qualified_env(name: str) -> str | None:

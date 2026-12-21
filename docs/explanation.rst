@@ -445,13 +445,14 @@ path missing a server or share name (``\\server``) or using ``.`` or ``..`` for 
 whitespace and trailing ASCII whitespace. Other trailing whitespace, such as a no-break space, can end a folder name.
 The path must be absolute before normalization, so ``.\D:\appdata`` is ignored.
 
-When platformdirs falls back to Windows environment variables, the public share and shared Start Menu Programs folder
-require fully qualified paths.
+When platformdirs falls back to Windows environment variables, the public share, the shared data folder and the shared
+Start Menu Programs folder require fully qualified paths.
 
 - For the public share, it uses ``PUBLIC`` or falls back to ``%SystemDrive%\Users\Public``. If ``SystemDrive`` is
   missing or lacks a drive letter followed by a colon, it uses ``C:\Users\Public``.
-- For shared Start Menu Programs, it checks ``PROGRAMDATA`` and ``ALLUSERSPROFILE`` in that order, then uses
-  ``C:\ProgramData``. It appends ``Microsoft\Windows\Start Menu\Programs`` to the base path.
+- For the shared data folder (``site_data_dir`` and the other ``site_*`` directories built on it), it checks
+  ``PROGRAMDATA`` and ``ALLUSERSPROFILE`` in that order, then uses ``C:\ProgramData``.
+- For shared Start Menu Programs, it appends ``Microsoft\Windows\Start Menu\Programs`` to that same base path.
 
 .. note::
 

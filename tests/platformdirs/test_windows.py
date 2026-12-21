@@ -345,6 +345,34 @@ def test_get_win_folder_from_env_vars_common_programs(
     )
 
 
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        pytest.param(
+            {"PROGRAMDATA": r"D:\ProgramData", "ALLUSERSPROFILE": r"E:\ProgramData"},
+            r"D:\ProgramData",
+            id="programdata-precedes-all-users-profile",
+        ),
+        pytest.param({"ALLUSERSPROFILE": r"D:\ProgramData"}, r"D:\ProgramData", id="programdata-unset"),
+        pytest.param({}, r"C:\ProgramData", id="both-unset"),
+        pytest.param(
+            {"PROGRAMDATA": r"relative\ProgramData", "ALLUSERSPROFILE": r"D:\ProgramData"},
+            r"D:\ProgramData",
+            id="relative-programdata",
+        ),
+        pytest.param({"ALLUSERSPROFILE": "relative"}, r"C:\ProgramData", id="relative-all-users-profile"),
+        pytest.param({"ALLUSERSPROFILE": r"D:ProgramData"}, r"C:\ProgramData", id="drive-relative"),
+    ],
+)
+def test_get_win_folder_from_env_vars_common_appdata(mocker: MockerFixture, env: dict[str, str], expected: str) -> None:
+    mocker.patch.dict(os.environ, env, clear=True)
+    assert get_win_folder_from_env_vars("CSIDL_COMMON_APPDATA") == expected
+    # the shared programs folder sits under the same base
+    assert get_win_folder_from_env_vars("CSIDL_COMMON_PROGRAMS") == str(
+        Path(expected, "Microsoft", "Windows", "Start Menu", "Programs")
+    )
+
+
 def test_get_win_folder_if_csidl_name_not_env_var_returns_none() -> None:
     assert get_win_folder_if_csidl_name_not_env_var("CSIDL_APPDATA") is None
 
