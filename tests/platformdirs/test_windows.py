@@ -868,3 +868,16 @@ def test_windows_iter_runtime_dirs_no_duplicate() -> None:
     # site_runtime_dir is defined as user_runtime_dir.
     expected = os.path.join(_LOCAL, "Temp", "bar", "foo")  # ruff:ignore[os-path-join]
     assert list(Windows(appname="foo", appauthor="bar").iter_runtime_dirs()) == [expected]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="reads Windows ACLs")
+@pytest.mark.parametrize("kind", ["config", "data", "cache", "state", "log", "runtime"])
+def test_place_file_inherits_parent_acl(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, inherits_acl: Callable[[Path], bool]
+) -> None:
+    base = tmp_path / "base"
+    monkeypatch.setitem(_WIN_FOLDERS, "CSIDL_LOCAL_APPDATA", str(base))
+    path = getattr(Windows("app", "author", roaming=False), f"place_{kind}_file")("sub/app.toml")
+    assert base in path.parents
+    created = [parent for parent in path.parents if parent.is_relative_to(base)]
+    assert [entry for entry in created if not inherits_acl(entry)] == []

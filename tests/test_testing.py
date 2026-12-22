@@ -186,6 +186,13 @@ def test_isolated_dirs_ensure_exists_mode(
     assert modes(tmp_path) == {kind: mode, f"{kind}/app": mode}
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="reads Windows ACLs")
+def test_isolated_dirs_ensure_exists_inherits_parent_acl(tmp_path: Path, inherits_acl: Callable[[Path], bool]) -> None:
+    with isolated_dirs(tmp_path):
+        created = platformdirs.PlatformDirs("app", ensure_exists=True).user_cache_path
+    assert inherits_acl(created)
+
+
 def test_isolated_dirs_restores_on_exit(tmp_path: Path) -> None:
     with isolated_dirs(tmp_path):
         pass

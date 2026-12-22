@@ -181,7 +181,10 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         site: bool,  # Unix override hook
         strict: bool,
     ) -> None:
-        if site or sys.platform == "win32":
+        if sys.platform == "win32":
+            # Mode 0o700 replaces the inherited ACL and can lock out the user after an elevated run.
+            make_directories(path, private=False)
+        elif site:
             make_directories(path, private=private)
         else:
             create_checked_directories(path, private=private, policy="runtime" if strict else "user")
@@ -599,9 +602,9 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         """Return the path of ``name`` under `user_config_path`, creating the missing directories on the way.
 
         Each directory it creates, including the user directory itself, gets mode ``0o700`` whether or not
-        `ensure_exists` is set; directories that already exist keep their mode. On Unix, root with `use_site_for_root`
-        places the file under the site directory. New directories use mode ``0755`` subject to the umask. The caller
-        creates the file.
+        `ensure_exists` is set; directories that already exist keep their mode. On Windows a new directory inherits its
+        parent's permissions instead. On Unix, root with `use_site_for_root` places the file under the site directory.
+        New directories use mode ``0755`` subject to the umask. The caller creates the file.
 
         :param name: file path relative to the user directory, e.g. ``"sub/app.toml"``.
 
@@ -622,7 +625,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         if self._has_directory_suffix(relative):
             msg = f"name must point to a file, got {relative!r}"
             raise ValueError(msg)
-        # Under ensure_exists the lookup itself would create the user directory with the default mode, not 0o700.
+        # Resolve the path first so directory creation applies the same policy to every missing parent.
         (lookup := copy(self)).ensure_exists = False
         # Under multipath *_dir joins the site directories with os.pathsep, so place under the single *_path.
         _ensure_home_known(str(directory := user_path(lookup)))
