@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import stat
 from pathlib import Path
+from subprocess import check_output  # ruff:ignore[suspicious-subprocess-import]  # inspect Windows permissions
 from typing import TYPE_CHECKING, Final, cast
 
 import pytest
@@ -178,3 +179,17 @@ def media_file(request: pytest.FixtureRequest, tmp_path: Path) -> Path:
         return target
     (link := tmp_path / "media").symlink_to(target)
     return link
+
+
+@pytest.fixture
+def inherits_acl(tmp_path: Path) -> Callable[[Path], bool]:
+    # The null SID grants nobody access and distinguishes the parent's ACL from Python's mode 0o700 ACL.
+    icacls = Path(os.environ["SYSTEMROOT"]) / "System32" / "icacls.exe"
+    sid = "*S-1-0-0"
+    check_output([icacls, tmp_path, "/grant", f"{sid}:(OI)(CI)(RX)"])
+
+    def inherited(path: Path) -> bool:
+        relative = f".\\{path.relative_to(tmp_path)}"
+        return relative.encode() in check_output([icacls, relative, "/findsid", sid], cwd=tmp_path)
+
+    return inherited

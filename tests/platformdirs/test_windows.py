@@ -7,7 +7,6 @@ import os
 import pathlib
 import sys
 from pathlib import Path
-from subprocess import check_output  # ruff:ignore[suspicious-subprocess-import]  # read the ACL Windows applied
 from typing import TYPE_CHECKING, Final, TypedDict
 
 import pytest
@@ -873,16 +872,12 @@ def test_windows_iter_runtime_dirs_no_duplicate() -> None:
 
 @pytest.mark.skipif(sys.platform != "win32", reason="reads Windows ACLs")
 @pytest.mark.parametrize("kind", ["config", "data", "cache", "state", "log", "runtime"])
-def test_place_file_inherits_parent_acl(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+def test_place_file_inherits_parent_acl(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, inherits_acl: Callable[[Path], bool]
+) -> None:
     base = tmp_path / "base"
     monkeypatch.setitem(_WIN_FOLDERS, "CSIDL_LOCAL_APPDATA", str(base))
     path = getattr(Windows("app", "author", roaming=False), f"place_{kind}_file")("sub/app.toml")
     assert base in path.parents
     created = [parent for parent in path.parents if parent.is_relative_to(base)]
-    assert [entry for entry in created if not _inherits_acl(entry)] == []
-
-
-def _inherits_acl(path: Path) -> bool:
-    # icacls marks each inherited entry with (I); a directory made with mode 0o700 has none.
-    acl = check_output(["icacls", str(path)])  # ruff:ignore[start-process-with-partial-path]  # ships with Windows
-    return b"(I)" in acl
+    assert [entry for entry in created if not inherits_acl(entry)] == []

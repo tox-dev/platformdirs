@@ -187,12 +187,10 @@ def test_isolated_dirs_ensure_exists_mode(
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="reads Windows ACLs")
-def test_isolated_dirs_ensure_exists_inherits_parent_acl(tmp_path: Path) -> None:
+def test_isolated_dirs_ensure_exists_inherits_parent_acl(tmp_path: Path, inherits_acl: Callable[[Path], bool]) -> None:
     with isolated_dirs(tmp_path):
         created = platformdirs.PlatformDirs("app", ensure_exists=True).user_cache_path
-    # icacls marks each inherited entry with (I); a directory made with mode 0o700 has none.
-    acl = check_output(["icacls", str(created)])  # ruff:ignore[start-process-with-partial-path]  # ships with Windows
-    assert b"(I)" in acl
+    assert inherits_acl(created)
 
 
 def test_isolated_dirs_restores_on_exit(tmp_path: Path) -> None:
