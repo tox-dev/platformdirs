@@ -221,8 +221,9 @@ def _is_fully_qualified(path: str) -> bool:
         return _names_share(norm[8:])
     drive, tail = ntpath.splitdrive(norm)
     if drive[:4] in {"\\\\?\\", "\\\\.\\"}:
-        # A device drive letter needs its root; another device namespace, such as Volume{GUID}, needs a name.
-        return tail.startswith("\\") if drive[5:6] == ":" else bool(drive[4:])
+        # A device drive letter needs its root; another device namespace, such as Volume{GUID}, needs a name. Windows
+        # drops a "." or ".." name from \\.\ while resolving, which would make the app author the device name.
+        return tail.startswith("\\") if drive[5:6] == ":" else drive[4:] not in {"", ".", ".."}
     if not drive.startswith("\\"):
         return bool(drive) and tail.startswith("\\")
     return _names_share(drive[2:])

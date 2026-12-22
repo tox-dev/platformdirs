@@ -770,6 +770,13 @@ def test_get_win_folder_override(monkeypatch: pytest.MonkeyPatch, csidl_name: st
         pytest.param(r"\\.\UNC\server\share\..", id="device_unc_parent_of_share"),
         pytest.param(r"\\.\UNC\server\.", id="device_unc_dot_share"),
         pytest.param(r"\\.\UNC\..\share", id="device_unc_parent_server"),
+        pytest.param(r"\\.\.", id="device_dot_name"),
+        pytest.param(r"\\.\..", id="device_parent_name"),
+        pytest.param(r"\\.\.\appdata", id="device_dot_name_with_folder"),
+        pytest.param(r"\\.\..\D:\appdata", id="device_parent_name_with_drive"),
+        pytest.param("//./..", id="device_parent_name_forward_slashes"),
+        pytest.param(r"\\?\.", id="extended_dot_name"),
+        pytest.param(r"\\?\..\appdata", id="extended_parent_name_with_folder"),
     ],
 )
 def test_get_win_folder_override_ignored(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
