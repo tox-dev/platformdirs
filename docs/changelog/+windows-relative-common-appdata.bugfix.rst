@@ -1,1 +1,2 @@
-Skip relative paths in the Windows environment-variable fallback for the shared data folder, and check ``PROGRAMDATA`` before ``ALLUSERSPROFILE`` with ``C:\ProgramData`` as the last resort, as the shared Start Menu Programs folder already does.
+Skip relative paths in the Windows environment fallback for the shared data folder. Check ``PROGRAMDATA``, then
+``ALLUSERSPROFILE``, then use ``C:\ProgramData`` as for shared Start Menu Programs.

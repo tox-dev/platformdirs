@@ -240,7 +240,7 @@ def get_win_folder_from_env_vars(csidl_name: str) -> str:
     :param csidl_name: the ``CSIDL_*`` name, such as ``CSIDL_APPDATA``.
 
     :returns: the folder path.
-    :raises ValueError: when the name has no environment variable or the variable is unset.
+    :raises ValueError: for an unknown name or a missing value for ``CSIDL_APPDATA`` or ``CSIDL_LOCAL_APPDATA``.
 
     """  # simplint: ignore[function-docstring]  # retain existing docstring
     result = get_win_folder_if_csidl_name_not_env_var(csidl_name)
