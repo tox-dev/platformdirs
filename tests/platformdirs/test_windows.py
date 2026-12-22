@@ -137,26 +137,45 @@ def test_windows_dir_follows_known_folder(win_folder_mock: MockType, func: str, 
     assert getattr(Windows(), func) == os.path.normpath(r"D:\Moved")
 
 
-def test_get_win_folder_from_env_vars_public_with_unavailable_home(
-    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
-) -> None:
-    monkeypatch.setenv("PUBLIC", r"C:\Users\Shared")
-    mocker.patch.object(
-        Path, "expanduser", side_effect=RuntimeError("Could not determine home directory."), autospec=True
-    )
-    assert get_win_folder_from_env_vars("CSIDL_PUBLIC") == r"C:\Users\Shared"
+_DEFAULT_PUBLIC: Final[str] = os.path.join("C:\\", "Users", "Public")  # ruff:ignore[os-path-join]  # host separators
 
 
-@pytest.mark.parametrize("env", [pytest.param({}, id="unset"), pytest.param({"PUBLIC": ""}, id="empty")])
-def test_get_win_folder_from_env_vars_public_fallback(mocker: MockerFixture, env: dict[str, str]) -> None:
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        pytest.param({"PUBLIC": r"D:\Users\Shared"}, r"D:\Users\Shared", id="public"),
+        pytest.param(
+            {"PUBLIC": "", "SYSTEMDRIVE": "E:"},
+            str(Path("E:\\", "Users", "Public")),
+            id="system-drive",
+        ),
+        pytest.param({}, _DEFAULT_PUBLIC, id="default"),
+        pytest.param({"USERPROFILE": "relative", "HOME": ""}, _DEFAULT_PUBLIC, id="unusable-home"),
+        pytest.param(
+            {"PUBLIC": r"relative\Public", "SYSTEMDRIVE": "E:"},
+            str(Path("E:\\", "Users", "Public")),
+            id="relative-public",
+        ),
+        pytest.param({"PUBLIC": r"D:Users\Public"}, _DEFAULT_PUBLIC, id="drive-relative-public"),
+        pytest.param({"PUBLIC": r".\D:\Users"}, _DEFAULT_PUBLIC, id="drive-after-dot"),
+        pytest.param({"PUBLIC": r"\Users\Public"}, _DEFAULT_PUBLIC, id="rooted-without-drive"),
+        pytest.param({"PUBLIC": r"\\server"}, _DEFAULT_PUBLIC, id="unc-without-share"),
+        pytest.param({"PUBLIC": r"\\server\share"}, r"\\server\share", id="unc-public"),
+        pytest.param({"PUBLIC": "D:\\Shared\u00a0"}, "D:\\Shared\u00a0", id="trailing-no-break-space"),
+        pytest.param({"SYSTEMDRIVE": "1:"}, _DEFAULT_PUBLIC, id="non-letter-system-drive"),
+        pytest.param({"PUBLIC": "", "SYSTEMDRIVE": "E"}, _DEFAULT_PUBLIC, id="system-drive-without-colon"),
+    ],
+)
+def test_get_win_folder_from_env_vars_public(mocker: MockerFixture, env: dict[str, str], expected: str) -> None:
     mocker.patch.dict(os.environ, env, clear=True)
-    mocker.patch.object(Path, "expanduser", return_value=Path("C:/Users/Test"), autospec=True)
-    assert get_win_folder_from_env_vars("CSIDL_PUBLIC") == str(Path("C:/Users/Public"))
+    assert get_win_folder_from_env_vars("CSIDL_PUBLIC") == expected
 
 
-def test_user_projects_dir_raises_without_home(mocker: MockerFixture) -> None:
-    # os.path.expanduser leaves the tilde in place when the home is unknown (only Path.expanduser raises),
-    # so the Projects directory must not come back as a literal ~ path.
+def test_user_projects_dir_raises_without_home(
+    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, tmp_path: Path
+) -> None:
+    # On POSIX, a missing or relative HOME bypasses os.path.expanduser and uses the password database.
+    monkeypatch.setenv("HOME", str(tmp_path))
     mocker.patch.object(os.path, "expanduser", return_value="~/Projects", autospec=True)
     with pytest.raises(RuntimeError, match=r"^could not determine the home directory for '~/Projects'"):
         _ = Windows().user_projects_dir
@@ -286,20 +305,44 @@ def test_get_win_folder_from_env_vars_empty_base(
 
 
 @pytest.mark.parametrize(
-    ("all_users_profile", "expected_base"),
+    ("env", "expected_base"),
     [
-        pytest.param(r"D:\ProgramData", r"D:\ProgramData", id="all_users_profile"),
-        pytest.param("", r"C:\ProgramData", id="default"),
+        pytest.param(
+            {"PROGRAMDATA": r"D:\ProgramData", "ALLUSERSPROFILE": r"E:\ProgramData"},
+            r"D:\ProgramData",
+            id="programdata-precedes-all-users-profile",
+        ),
+        pytest.param({"ALLUSERSPROFILE": r"D:\ProgramData"}, r"D:\ProgramData", id="programdata-unset"),
+        pytest.param(
+            {"PROGRAMDATA": "", "ALLUSERSPROFILE": r"D:\ProgramData"},
+            r"D:\ProgramData",
+            id="programdata-empty",
+        ),
+        pytest.param({"PROGRAMDATA": "", "ALLUSERSPROFILE": ""}, r"C:\ProgramData", id="both-empty"),
+        pytest.param(
+            {"PROGRAMDATA": r"relative\ProgramData", "ALLUSERSPROFILE": r"D:\ProgramData"},
+            r"D:\ProgramData",
+            id="relative-programdata",
+        ),
+        pytest.param(
+            {"PROGRAMDATA": r"C:ProgramData", "ALLUSERSPROFILE": "relative"},
+            r"C:\ProgramData",
+            id="both-relative",
+        ),
+        pytest.param(
+            {"PROGRAMDATA": "D:\\Shared\u00a0"},
+            "D:\\Shared\u00a0",
+            id="trailing-no-break-space",
+        ),
     ],
 )
-def test_get_win_folder_from_env_vars_common_programs_empty_programdata(
-    monkeypatch: pytest.MonkeyPatch, all_users_profile: str, expected_base: str
+def test_get_win_folder_from_env_vars_common_programs(
+    mocker: MockerFixture, env: dict[str, str], expected_base: str
 ) -> None:
-    monkeypatch.setenv("PROGRAMDATA", "")
-    monkeypatch.setenv("ALLUSERSPROFILE", all_users_profile)
-    # match host separators
-    expected = os.path.join(expected_base, "Microsoft", "Windows", "Start Menu", "Programs")  # ruff:ignore[os-path-join]
-    assert get_win_folder_from_env_vars("CSIDL_COMMON_PROGRAMS") == expected
+    mocker.patch.dict(os.environ, env, clear=True)
+    assert get_win_folder_from_env_vars("CSIDL_COMMON_PROGRAMS") == str(
+        Path(expected_base, "Microsoft", "Windows", "Start Menu", "Programs")
+    )
 
 
 def test_get_win_folder_if_csidl_name_not_env_var_returns_none() -> None:
@@ -697,6 +740,7 @@ def test_get_win_folder_override(monkeypatch: pytest.MonkeyPatch, csidl_name: st
         pytest.param("   ", id="whitespace_only"),
         pytest.param("appdata", id="relative"),
         pytest.param(r"..\shared", id="parent_relative"),
+        pytest.param(r".\D:\appdata", id="drive_after_dot"),
         pytest.param("D:", id="drive_only"),
         pytest.param(r"\\?\D:", id="extended_drive_only"),
         pytest.param(r"\\?\D:relative", id="extended_drive_relative"),

@@ -71,7 +71,7 @@ def _dir_or_error(dirs: PlatformDirsABC, prop: str) -> str:
     # A missing home or an unusable runtime directory should not stop the diagnostic report.
     try:
         return getattr(dirs, prop)
-    except (PermissionError, RuntimeError) as error:
+    except (OSError, RuntimeError) as error:
         return str(error)
 
 

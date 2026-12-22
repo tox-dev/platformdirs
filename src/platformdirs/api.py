@@ -32,18 +32,20 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     """
 
-    def __init__(  # ruff:ignore[too-many-arguments, too-many-positional-arguments]  # preserve positional API
+    def __init__(  # ruff:ignore[too-many-parameters, too-many-positional-parameters]  # preserve positional API
         self,
         appname: str | None = None,
         appauthor: str | Literal[False] | None = None,
         version: str | None = None,
-        roaming: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # preserve positional API
-        multipath: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # preserve positional API
-        opinion: bool = True,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # preserve positional API
-        ensure_exists: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # preserve positional API
-        use_site_for_root: bool = False,  # ruff:ignore[boolean-type-hint-positional-argument, boolean-default-value-positional-argument]  # preserve positional API
+        roaming: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # preserve positional API
+        multipath: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # preserve positional API
+        opinion: bool = True,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # preserve positional API
+        ensure_exists: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # preserve positional API
+        use_site_for_root: bool = False,  # ruff:ignore[boolean-annotated-positional-parameter, boolean-positional-parameter-default]  # preserve positional API
     ) -> None:
         """Create a new platform directory.
+
+        A null byte in ``appname``, ``appauthor`` or ``version`` raises :class:`ValueError` here and on assignment.
 
         :param appname: See `appname`.
         :param appauthor: See `appauthor`.
@@ -66,7 +68,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
         """
         self.multipath = multipath
-        """An optional parameter which indicates that the entire list of data dirs should be returned.
+        """Return each directory once, in search order, when enabled.
 
         When ``False``, only the first item is returned. Affects ``site_data_dir``, ``site_config_dir`` and
         ``site_applications_dir`` on Unix and macOS, and ``site_cache_dir`` on macOS under Homebrew. All but
@@ -171,7 +173,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         _ensure_home_known(path)
         self._create_directory(Path(path), private=private, site=site, strict=strict)
 
-    def _create_directory(  # ruff:ignore[no-self-use]  # Unix override hook
+    def _create_directory(  # ruff:ignore[unused-self]  # Unix override hook
         self,
         path: Path,
         *,
@@ -479,7 +481,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def _select_site_dirs(self, dirs: list[str]) -> str:
         # Site lists are built without touching the disk, so ensure_exists only creates what the caller gets back.
-        selected = dirs if self.multipath else dirs[:1]
+        selected = list(self._unique(dirs)) if self.multipath else dirs[:1]
         if self.multipath and any(os.pathsep in path for path in selected):
             # Callers split the joined string on os.pathsep, so a separator inside one entry reads as two directories.
             msg = f"multipath cannot join site directories that contain {os.pathsep!r}, got {selected!r}"
@@ -488,6 +490,15 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
             self._optionally_create_directory(path, private=False, site=True)
         return os.pathsep.join(selected)
 
+    @staticmethod
+    def _unique(dirs: Iterable[str]) -> Iterator[str]:
+        # With ensure_exists, reading ahead would create directories the caller may never request.
+        seen: set[Path] = set()
+        for path in dirs:
+            if (normalized := Path(path)) not in seen:
+                seen.add(normalized)
+                yield path
+
     def iter_config_paths(self) -> Iterator[Path]:
         """:yields: all user and site configuration paths."""
         for path in self.iter_config_dirs():
@@ -495,7 +506,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_config_dirs(self) -> Iterator[str]:
         """:yields: all user and site configuration directories."""
-        yield from _unique(self._iter_config_dirs())
+        yield from self._unique(self._iter_config_dirs())
 
     def _iter_config_dirs(self) -> Iterator[str]:
         if not self._use_site:
@@ -520,7 +531,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_data_dirs(self) -> Iterator[str]:
         """:yields: all user and site data directories."""
-        yield from _unique(self._iter_data_dirs())
+        yield from self._unique(self._iter_data_dirs())
 
     def _iter_data_dirs(self) -> Iterator[str]:
         if not self._use_site:
@@ -534,7 +545,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_cache_dirs(self) -> Iterator[str]:
         """:yields: all user and site cache directories."""
-        yield from _unique(self._iter_cache_dirs())
+        yield from self._unique(self._iter_cache_dirs())
 
     def _iter_cache_dirs(self) -> Iterator[str]:
         if not self._use_site:
@@ -548,7 +559,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_state_dirs(self) -> Iterator[str]:
         """:yields: all user and site state directories."""
-        yield from _unique(self._iter_state_dirs())
+        yield from self._unique(self._iter_state_dirs())
 
     def _iter_state_dirs(self) -> Iterator[str]:
         if not self._use_site:
@@ -562,7 +573,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_log_dirs(self) -> Iterator[str]:
         """:yields: all user and site log directories."""
-        yield from _unique(self._iter_log_dirs())
+        yield from self._unique(self._iter_log_dirs())
 
     def _iter_log_dirs(self) -> Iterator[str]:
         if not self._use_site:
@@ -576,7 +587,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
     def iter_runtime_dirs(self) -> Iterator[str]:
         """:yields: all user and site runtime directories."""
-        yield from _unique(self._iter_runtime_dirs())
+        yield from self._unique(self._iter_runtime_dirs())
 
     def _iter_runtime_dirs(self) -> Iterator[str]:
         yield self.user_runtime_dir
@@ -596,7 +607,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 
         :returns: the path of ``name`` under the user directory.
 
-        :raises ValueError: if ``name`` is empty, absolute, has a drive or climbs out through ``..``.
+        :raises ValueError: if ``name`` is empty, ends with a separator or a ``.`` segment, contains a null byte, is
+            absolute, has a drive or climbs out through ``..``.
         :raises RuntimeError: if the user directory starts with ``~`` because the home directory is unknown.
         :raises OSError: if it cannot create a missing directory, e.g. one on a missing drive or network share.
 
@@ -607,7 +619,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         self, user_path: Callable[[PlatformDirsABC], Path], name: str | os.PathLike[str], *, strict: bool = False
     ) -> Path:
         _ensure_inside_base("name", relative := os.fspath(name))
-        if not Path(relative).parts:
+        if self._has_directory_suffix(relative):
             msg = f"name must point to a file, got {relative!r}"
             raise ValueError(msg)
         # Under ensure_exists the lookup itself would create the user directory with the default mode, not 0o700.
@@ -618,6 +630,11 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         site = self._use_site
         self._create_directory(path.parent, private=not site, site=site, strict=strict or site)
         return path
+
+    @staticmethod
+    def _has_directory_suffix(relative: str) -> bool:
+        # Path strips trailing separators and dot segments.
+        return relative.replace(os.sep, "/").rpartition("/")[2] in {"", "."}
 
     def place_data_file(self, name: str | os.PathLike[str]) -> Path:
         """Like `place_config_file`, under `user_data_path`.
@@ -674,17 +691,19 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     def find_config_file(self, name: str | os.PathLike[str]) -> Path | None:
         """Find the first ``name`` file in :meth:`iter_config_paths` order, without creating any directory.
 
-        :param name: path relative to each directory, may contain subdirectories.
+        :param name: path relative to each directory. A trailing separator or final ``.`` segment never matches a file.
 
         :returns: the file, or ``None`` when no directory holds one.
 
-        :raises ValueError: if ``name`` is absolute, has a drive or climbs out with ``..``.
+        :raises ValueError: if ``name`` contains a null byte, is absolute, has a drive or climbs out with ``..``.
 
         """
         return next(self._find_files(lambda dirs: dirs.iter_config_paths(), name), None)
 
     def _find_files(self, iter_paths: Callable[[Self], Iterator[Path]], name: str | os.PathLike[str]) -> Iterator[Path]:
         _ensure_inside_base("name", relative := os.fspath(name))
+        if self._has_directory_suffix(relative):
+            return iter(())
         # The iterators create each directory they yield under ensure_exists, and a lookup must only read the disk.
         (lookup := copy(self)).ensure_exists = False
         return (path for directory in iter_paths(lookup) if os.path.isfile(path := directory / relative))  # ruff:ignore[os-path-isfile]  # Path.is_file raises on an unsearchable directory before Python 3.14
@@ -784,6 +803,9 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     def find_runtime_file(self, name: str | os.PathLike[str]) -> Path | None:
         """Like :meth:`find_config_file`, searching :meth:`iter_runtime_paths`.
 
+        On Unix, if the search includes a missing ``XDG_RUNTIME_DIR`` whose nearest existing parent denies write or
+        search access, also check the fallback used by :meth:`place_runtime_file`.
+
         :param name: see :meth:`find_config_file`.
 
         :returns: the first ``name`` file in the runtime paths, or ``None`` when no directory holds one.
@@ -797,6 +819,8 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
     def find_runtime_files(self, name: str | os.PathLike[str]) -> list[Path]:
         """Like :meth:`find_config_files`, searching :meth:`iter_runtime_paths`.
 
+        On Unix the same fallback rules apply as for :meth:`find_runtime_file`.
+
         :param name: see :meth:`find_config_file`.
 
         :returns: every ``name`` file in the runtime paths, in iteration order.
@@ -808,6 +832,9 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
 def _ensure_inside_base(name: str, value: str | Literal[False] | None) -> None:
     if not value:
         return
+    if "\x00" in value:
+        msg = f"{name} must not contain a null byte, got {value!r}"
+        raise ValueError(msg)
     # os.path.join discards the base when a later component has a root or a drive, and ``..`` climbs out of it.
     drive, tail = os.path.splitdrive(value)
     if drive or tail.startswith(("/", "\\")) or ".." in tail.replace("\\", "/").split("/"):
@@ -820,17 +847,6 @@ def _ensure_home_known(path: str) -> None:
     if path.startswith("~"):
         msg = f"could not determine the home directory, refusing to create {path!r}"
         raise RuntimeError(msg)
-
-
-def _unique(dirs: Iterable[str]) -> Iterator[str]:
-    # :yield: ``dirs`` in order, skipping any directory already yielded.
-    # Lazy on purpose: under ensure_exists reading a site_*_dir creates it, so draining ``dirs`` up front would
-    # create directories for a caller that stops after the first entry.
-    seen: set[Path] = set()
-    for path in dirs:
-        if (normalized := Path(path)) not in seen:
-            seen.add(normalized)
-            yield path
 
 
 class RuntimeDirWarning(UserWarning):  # simplint: ignore[missing-from-all]  # preserve star imports

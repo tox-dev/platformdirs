@@ -11,7 +11,7 @@ env_list = [
   "docs",
   "fix",
   "pkg_meta",
-  "type"
+  "type",
 ]
 skip_missing_interpreters = true
 

@@ -46,7 +46,7 @@ def test_android_app_below_system_directories(tmp_path: Path, monkeypatch: pytes
 @pytest.mark.parametrize("path", ["/data/data/a/files", "/C"])
 @pytest.mark.parametrize("shell", ["/data/data/com.app/files/usr/bin/sh", "/usr/bin/sh", None])
 @pytest.mark.parametrize("prefix", ["/data/data/com.termux/files/usr", None])
-def test_android_active(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_android_active(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     monkeypatch: pytest.MonkeyPatch,
     root: str | None,
     data: str | None,
@@ -173,11 +173,17 @@ def test_android(params: AppParams, func: str) -> None:
     ("path", "expected"),
     [
         pytest.param("/data/user/1/a/files", "/data/user/1/a", id="user"),
+        pytest.param("/data/user_de/10/a/files/app", "/data/user_de/10/a", id="device-protected"),
         pytest.param("/data/data/a/files", "/data/data/a", id="data"),
         pytest.param(
             "/mnt/expand/8e06fc2f-a86a-44e8-81ce-109e0eedd5ed/user/1/a/files",
             "/mnt/expand/8e06fc2f-a86a-44e8-81ce-109e0eedd5ed/user/1/a",
             id="adopted",
+        ),
+        pytest.param(
+            "/mnt/expand/8e06fc2f-a86a-44e8-81ce-109e0eedd5ed/user_de/11/a/files/app",
+            "/mnt/expand/8e06fc2f-a86a-44e8-81ce-109e0eedd5ed/user_de/11/a",
+            id="adopted-device-protected",
         ),
         pytest.param("/data/data/filesync.app/files/app", "/data/data/filesync.app", id="data-files-prefix"),
         pytest.param(
@@ -200,28 +206,19 @@ def test_android_folder_from_sys_path(
 
 
 @pytest.fixture
-def _clear_android_caches() -> None:
+def _clear_android_caches() -> Iterator[None]:
     # Attribute lookup resolves lazy imports before checking for the cache.
-    for name in dir(android):
-        if hasattr(cached := getattr(android, name), "cache_clear"):
-            cached.cache_clear()
+    def clear() -> None:
+        for name in dir(android):
+            if hasattr(cached := getattr(android, name), "cache_clear"):
+                cached.cache_clear()
+
+    clear()
+    yield
+    clear()
 
 
-@pytest.mark.usefixtures("_clear_android_caches", "_posix_path_join")
-@pytest.mark.parametrize(
-    ("app_folder", "storage"),
-    [
-        pytest.param("/data/data/org.example.app", "/storage/emulated/0", id="owner"),
-        pytest.param("/data/user/10/org.example.app", "/storage/emulated/10", id="secondary-user"),
-        pytest.param(
-            "/mnt/expand/8e06fc2f-a86a-44e8-81ce-109e0eedd5ed/user/11/org.example.app",
-            "/storage/emulated/11",
-            id="adopted",
-        ),
-        pytest.param(None, "/storage/emulated/0", id="unknown"),
-    ],
-)
-@pytest.mark.parametrize(
+_PUBLIC_DIRS: Final[pytest.MarkDecorator] = pytest.mark.parametrize(
     ("prop", "folder"),
     [
         pytest.param("user_documents_dir", "Documents", id="documents"),
@@ -236,6 +233,29 @@ def _clear_android_caches() -> None:
         pytest.param("user_fonts_dir", "Documents/fonts", id="fonts"),
     ],
 )
+
+
+@pytest.mark.usefixtures("_clear_android_caches", "_posix_path_join")
+@pytest.mark.parametrize(
+    ("app_folder", "storage"),
+    [
+        pytest.param("/data/data/org.example.app", "/storage/emulated/0", id="owner"),
+        pytest.param("/data/user/10/org.example.app", "/storage/emulated/10", id="secondary-user"),
+        pytest.param("/data/user_de/10/org.example.app", "/storage/emulated/10", id="device-protected"),
+        pytest.param(
+            "/mnt/expand/8e06fc2f-a86a-44e8-81ce-109e0eedd5ed/user/11/org.example.app",
+            "/storage/emulated/11",
+            id="adopted",
+        ),
+        pytest.param(
+            "/mnt/expand/8e06fc2f-a86a-44e8-81ce-109e0eedd5ed/user_de/11/org.example.app",
+            "/storage/emulated/11",
+            id="adopted-device-protected",
+        ),
+        pytest.param(None, "/storage/emulated/0", id="unknown"),
+    ],
+)
+@_PUBLIC_DIRS
 def test_android_shared_storage_follows_user(
     mocker: MockerFixture, app_folder: str | None, storage: str, prop: str, folder: str
 ) -> None:
@@ -297,30 +317,40 @@ def test_android_folder_without_python_for_android_uses_sys_path(
     assert Android(appname="app").user_data_dir == "/data/user/10/org.example.app/files/app"
 
 
-@pytest.mark.usefixtures("_clear_android_caches", "_posix_path_join")
-@pytest.mark.parametrize(
-    ("prop", "expected"),
-    [
-        pytest.param("user_documents_dir", "/storage/emulated/10/Documents", id="documents"),
-        pytest.param("user_downloads_dir", "/storage/emulated/10/Download", id="downloads"),
-        pytest.param("user_pictures_dir", "/storage/emulated/10/Pictures", id="pictures"),
-        pytest.param("user_videos_dir", "/storage/emulated/10/Movies", id="videos"),
-        pytest.param("user_music_dir", "/storage/emulated/10/Music", id="music"),
-    ],
-)
-def test_android_media_dir_from_environment(mocker: MockerFixture, prop: str, expected: str) -> None:
+@pytest.mark.usefixtures("_clear_android_caches")
+@_PUBLIC_DIRS
+def test_android_media_dir_from_environment(mocker: MockerFixture, prop: str, folder: str) -> None:
     def public_directory(name: str) -> SimpleNamespace:
-        return SimpleNamespace(getAbsolutePath=lambda: f"/storage/emulated/10/{name}")
+        return SimpleNamespace(getAbsolutePath=lambda: f"/mnt/shared/{name}-dir")
 
     environment = SimpleNamespace(getExternalStoragePublicDirectory=public_directory)
     mocker.patch.dict(sys.modules, {"jnius": _pyjnius({"android.os.Environment": environment})})
-    assert getattr(Android(), prop) == expected
+    root, separator, subdir = folder.partition("/")
+    assert getattr(Android(), prop) == f"/mnt/shared/{root}-dir{separator}{subdir}"
 
 
 @pytest.mark.usefixtures("_clear_android_caches")
-def test_android_media_dir_without_environment_falls_back(mocker: MockerFixture) -> None:
-    mocker.patch.dict(sys.modules, {"jnius": _pyjnius({})})
-    assert Android().user_downloads_dir == "/storage/emulated/0/Download"
+@pytest.mark.parametrize(
+    ("documents", "expected"),
+    [
+        pytest.param("/mnt/shared/Documents/", "/mnt/shared/Documents/Desktop", id="trailing-slash"),
+        pytest.param("/", "/Desktop", id="root"),
+    ],
+)
+def test_android_documents_subdir_strips_trailing_slash(mocker: MockerFixture, documents: str, expected: str) -> None:
+    environment = SimpleNamespace(
+        getExternalStoragePublicDirectory=lambda _name: SimpleNamespace(getAbsolutePath=lambda: documents)
+    )
+    mocker.patch.dict(sys.modules, {"jnius": _pyjnius({"android.os.Environment": environment})})
+    assert Android().user_desktop_dir == expected
+
+
+@pytest.mark.usefixtures("_clear_android_caches")
+@_PUBLIC_DIRS
+def test_android_media_dir_without_environment_falls_back(mocker: MockerFixture, prop: str, folder: str) -> None:
+    mocker.patch.dict(sys.modules, {"jnius": _pyjnius({}), "android": None})
+    mocker.patch.object(sys, "path", [])
+    assert getattr(Android(), prop) == f"/storage/emulated/0/{folder}"
 
 
 @pytest.mark.usefixtures("_clear_android_caches")

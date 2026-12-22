@@ -470,12 +470,12 @@ class Unix(XDGMixin, _UnixDefaults):
         if sys.platform == "win32" or self._use_site:
             return super()._find_runtime_files(name)
 
-        def checked(lookup: PlatformDirsABC) -> Iterator[Path]:
+        def checked(lookup: Unix) -> Iterator[Path]:
             temp = None
             with suppress(FileNotFoundError, PermissionError):
                 temp = _temp_runtime_fallback()
             xdg = xdg_dir("XDG_RUNTIME_DIR")
-            for directory in lookup.iter_runtime_paths():
+            for directory in lookup._runtime_search_paths(xdg):
                 if temp and directory == Path(self._join_app_name_and_version(temp)):
                     # Older releases created this directory with mode 0755.
                     if not runtime_base_problem(temp, missing_ok=False, mode_check="legacy"):
@@ -487,6 +487,24 @@ class Unix(XDGMixin, _UnixDefaults):
                     yield directory
 
         return self._find_files(checked, name)
+
+    def _runtime_search_paths(self, xdg: str | None) -> Iterator[Path]:
+        seen = set[Path]()
+        for directory in self.iter_runtime_paths():
+            seen.add(directory)
+            yield directory
+        if not xdg or Path(self._join_app_name_and_version(xdg)) not in seen or os.path.lexists(xdg):
+            return
+        # Check permissions without creating a session directory during a search.
+        parent = next(path for path in Path(xdg).parents if os.path.lexists(path))
+        if os.access(parent, os.W_OK | os.X_OK, effective_ids=os.access in os.supports_effective_ids):
+            return
+        try:
+            fallback = Path(self._join_app_name_and_version(self._default_runtime_dir()))
+        except (FileNotFoundError, PermissionError):
+            return
+        if fallback not in seen:
+            yield fallback
 
     def _xdg_media_dir(self, env_var: str) -> str | None:
         # The XDG_*_DIR variables and user-dirs.dirs belong to the user who started the root process.
