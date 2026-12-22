@@ -181,9 +181,11 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         site: bool,  # Unix override hook
         strict: bool,
     ) -> None:
-        if site or sys.platform == "win32":
-            # On Windows mode 0o700 replaces the inherited ACL, which locks the user out of what an elevated run creates.
+        if sys.platform == "win32":
+            # Mode 0o700 replaces the inherited ACL and can lock out the user after an elevated run.
             make_directories(path, private=False)
+        elif site:
+            make_directories(path, private=private)
         else:
             create_checked_directories(path, private=private, policy="runtime" if strict else "user")
 
@@ -623,7 +625,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         if self._has_directory_suffix(relative):
             msg = f"name must point to a file, got {relative!r}"
             raise ValueError(msg)
-        # Under ensure_exists the lookup itself would create the user directory with the default mode, not 0o700.
+        # Resolve the path first so directory creation applies the same policy to every missing parent.
         (lookup := copy(self)).ensure_exists = False
         # Under multipath *_dir joins the site directories with os.pathsep, so place under the single *_path.
         _ensure_home_known(str(directory := user_path(lookup)))

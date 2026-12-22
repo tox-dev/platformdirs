@@ -43,10 +43,10 @@ Placing a file in a user directory
 ==================================
 
 :meth:`~platformdirs.api.PlatformDirsABC.place_config_file` returns the path of a file under ``user_config_path`` and
-creates the missing directories on the way with mode ``0o700``, as the `XDG base directory specification
-<https://specifications.freedesktop.org/basedir/latest/>`_ asks. The process umask still applies to that mode.
-Directories that already exist keep their mode, and you write the file yourself. On Windows a new directory inherits its
-parent's permissions instead:
+creates the missing directories on the way. On Windows, new directories inherit their parent's permissions. On other
+platforms, new user directories use mode ``0o700`` subject to the process umask, as required by the
+`XDG base directory specification <https://specifications.freedesktop.org/basedir/latest/>`_. Existing directories keep
+their permissions. You write the file yourself:
 
 .. code-block:: python
 
