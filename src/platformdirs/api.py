@@ -478,6 +478,17 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         except FileExistsError:
             if not (directory := Path(path)).is_symlink() or directory.exists():
                 raise
+        except PermissionError as error:
+            directory = Path(path).absolute()
+            if error.filename != str(directory) or not directory.is_symlink():
+                raise
+            # Before Python 3.14, a permission error while following the link can interrupt directory creation.
+            try:
+                directory.stat()
+            except PermissionError:
+                self._optionally_create_directory(str(directory.parent), private=False)
+            else:
+                raise
 
     def _select_site_dirs(self, dirs: list[str]) -> str:
         # Site lists are built without touching the disk, so ensure_exists only creates what the caller gets back.

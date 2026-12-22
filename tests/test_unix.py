@@ -1739,6 +1739,39 @@ def test_ensure_exists_returns_dangling_media_symlink(  # ruff:ignore[too-many-p
     assert not link.exists()
 
 
+@pytest.fixture
+def unsearchable_media_target(tmp_path: Path) -> typing.Iterator[Path]:
+    (storage := tmp_path / "storage").mkdir()
+    storage.chmod(0)
+    try:
+        yield storage / "music"
+    finally:
+        storage.chmod(0o700)
+
+
+@_POSIX_ONLY
+@pytest.mark.skipif(sys.platform != "win32" and os.geteuid() == 0, reason="root searches any directory")
+def test_ensure_exists_returns_media_symlink_into_unsearchable_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, unsearchable_media_target: Path
+) -> None:
+    (link := tmp_path / "Music").symlink_to(unsearchable_media_target)
+    monkeypatch.setenv("XDG_MUSIC_DIR", str(link))
+    assert Unix(ensure_exists=True).user_music_dir == str(link)
+
+
+@_POSIX_ONLY
+@pytest.mark.skipif(sys.platform != "win32" and os.geteuid() == 0, reason="root searches any directory")
+def test_ensure_exists_rejects_untrusted_media_symlink_parent(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, unsearchable_media_target: Path
+) -> None:
+    (media := tmp_path / "media").mkdir()
+    media.chmod(0o777)
+    (link := media / "Music").symlink_to(unsearchable_media_target)
+    monkeypatch.setenv("XDG_MUSIC_DIR", str(link))
+    with pytest.raises(PermissionError, match="writable by another user"):
+        _ = Unix(ensure_exists=True).user_music_dir
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="creating symlinks needs elevated rights on Windows")
 @pytest.mark.parametrize(
     ("key", "prop"),
