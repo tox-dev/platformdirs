@@ -443,6 +443,15 @@ The override variable name is ``WIN_PD_OVERRIDE_`` followed by the CSIDL suffix:
 ``platformdirs`` ignores a blank value, a path without both a drive and a root (``\shared``, ``D:appdata``), and a UNC
 path missing a server or share name (``\\server``) or using ``.`` or ``..`` for either name. It strips leading
 whitespace and trailing ASCII whitespace. Other trailing whitespace, such as a no-break space, can end a folder name.
+The path must be absolute before normalization, so ``.\D:\appdata`` is ignored.
+
+When platformdirs falls back to Windows environment variables, the public share and shared Start Menu Programs folder
+require fully qualified paths.
+
+- For the public share, it uses ``PUBLIC`` or falls back to ``%SystemDrive%\Users\Public``. If ``SystemDrive`` is
+  missing or lacks a drive letter followed by a colon, it uses ``C:\Users\Public``.
+- For shared Start Menu Programs, it checks ``PROGRAMDATA`` and ``ALLUSERSPROFILE`` in that order, then uses
+  ``C:\ProgramData``. It appends ``Microsoft\Windows\Start Menu\Programs`` to the base path.
 
 .. note::
 
@@ -491,8 +500,8 @@ XDG environment variables override the defaults:
 - ``XDG_DATA_DIRS`` (default ``/usr/local/share:/usr/share``)
 - ``XDG_CONFIG_DIRS`` (default ``/etc/xdg``)
 
-When ``multipath=True``, ``site_data_dir`` and ``site_config_dir`` return all paths from the corresponding
-``XDG_*_DIRS`` variable, joined by ``:``.
+When ``multipath=True``, ``site_data_dir`` and ``site_config_dir`` return each path once, in the order it first
+appears in the corresponding ``XDG_*_DIRS`` variable, joined by ``:``.
 
 Writing to ``site_*`` directories typically requires root privileges. Normal users can only read from these locations.
 Root can look up an existing service-owned site directory with ``ensure_exists``. To create a directory or place a
@@ -523,7 +532,11 @@ If Python finds no temporary directory, it raises :exc:`FileNotFoundError`.
 On Unix, when ``XDG_RUNTIME_DIR`` is set to an absolute path, site lookups and creation use the same checked user
 runtime directory. With root redirection, ``site_runtime_dir`` can look up the inherited path. With ``ensure_exists``,
 it creates a missing base with mode ``0700`` and raises :exc:`PermissionError` if the base or its parents fail validation.
-Runtime file searches skip rejected XDG paths. Root redirection and test isolation search their own directories.
+
+Runtime file searches skip rejected XDG paths. If the search includes a missing ``XDG_RUNTIME_DIR`` and the user lacks
+write or search access to its nearest existing parent, Unix also checks the fallback used by ``place_runtime_file``.
+A writable session keeps its own files separate. Root redirection and test isolation search their own directories.
+
 Test suites that turn warnings into errors and run without a login session can silence the warning with
 ``warnings.filterwarnings("ignore", category=platformdirs.RuntimeDirWarning)``.
 
@@ -553,11 +566,14 @@ in ``/mnt/expand``. If neither finds the folder, ``platformdirs`` uses the Unix 
 
 App directories sit in the package folder, and Android removes them when the user uninstalls the app.
 
-Media directories point to the shared storage of the Android user the app runs as, ``/storage/emulated/<user id>``:
-``Documents``, ``Download``, ``Pictures``, ``Movies`` and ``Music``. Android lets an app without All Files Access create
-top-level shared folders only from its standard list, so the desktop, projects, public share, templates and fonts
-directories sit under ``Documents``, such as ``Documents/Desktop``. App-private directories don't require storage
-permissions; external storage access requires appropriate Android permissions.
+``platformdirs`` uses ``pyjnius`` to find the user's ``Documents``, ``Download``, ``Pictures``, ``Movies`` and
+``Music`` directories. If ``pyjnius`` is unavailable or Android raises a Java exception, ``platformdirs`` places these
+directories under ``/storage/emulated/<user id>``.
+
+Android limits the top-level shared folders an app can create without All Files Access. The desktop, projects, public
+share, templates and fonts directories therefore follow the user's ``Documents`` path. For example, if Android reports
+``/mnt/shared/Documents``, the desktop path is ``/mnt/shared/Documents/Desktop``. External storage may require
+storage permissions. An app needs no storage permissions for its private directories.
 
 **Shell environments**: Android apps like `Termux <https://termux.dev>`_ and Pydroid that function as Linux shells are
 detected by the presence of the ``SHELL`` or ``PREFIX`` environment variable. In these environments, ``platformdirs``

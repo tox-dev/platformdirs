@@ -57,8 +57,10 @@ Directories that already exist keep their mode, and you write the file yourself:
 
 ``place_data_file``, ``place_cache_file``, ``place_state_file``, ``place_log_file`` and ``place_runtime_file`` do the
 same for the matching ``user_*_path``. On Unix, root with ``use_site_for_root`` uses the site path and requests
-mode ``0755`` for missing directories, subject to the umask. A name that is empty, absolute, has a drive or climbs out
-with ``..`` raises :class:`ValueError`.
+mode ``0755`` for missing directories, subject to the umask.
+
+Pass a relative file name such as ``"profiles/default.toml"``. A trailing separator or final ``.`` segment raises
+:class:`ValueError`, as do empty names, absolute paths, drives, ``..`` segments and null bytes.
 
 Handling write errors
 =====================
@@ -83,6 +85,29 @@ Directory paths may not be writable due to permissions or disk space:
         temp_dir.mkdir(parents=True, exist_ok=True)
         data_file = temp_dir / "data.json"
         data_file.write_text('{"key": "value"}')
+
+Fixing "writable by another user" errors
+========================================
+
+Since 4.14.8, a user directory looked up with ``ensure_exists=True``, or a ``place_*_file`` call, raises
+``PermissionError: <dir>, writable by another user`` when any directory on its path is writable by other accounts and
+lacks the sticky bit, since another account could replace the path. The error names the first such directory. Runtime
+directories also reject group-write. Remove that write permission or add the sticky bit on every directory on the path.
+
+GitLab CI with the Docker executor runs jobs under ``umask 0000``, so ``/builds``, the project directory and a restored
+cache are all world-writable. Jobs usually run as root in the container and can fix the modes themselves:
+
+.. code-block:: yaml
+
+    variables:
+      XDG_CACHE_HOME: "$CI_PROJECT_DIR/.cache"
+
+    before_script:
+      - chmod -R o-w /builds
+
+The `runner feature flag <https://docs.gitlab.com/runner/configuration/feature-flags/>`_
+``FF_DISABLE_UMASK_FOR_DOCKER_EXECUTOR: "1"`` in the job's ``variables:`` removes the ``umask 0000`` instead; its
+documentation does not state the resulting modes, so check them with ``stat``.
 
 Checking directory writability
 ==============================
@@ -151,8 +176,9 @@ When using the ``version`` parameter, handle migration between versions:
 Merging config from multiple sources
 ====================================
 
-Use :meth:`~platformdirs.api.PlatformDirsABC.iter_config_paths` to load site-wide defaults first, then overlay
-user-specific overrides:
+Use :meth:`~platformdirs.api.PlatformDirsABC.find_config_files` to find regular files in the order given by
+:meth:`~platformdirs.api.PlatformDirsABC.iter_config_paths`. The user directory comes first, so load the files in
+reverse order to let user settings override site-wide defaults:
 
 .. code-block:: python
 
@@ -162,14 +188,10 @@ user-specific overrides:
     dirs = PlatformDirs("MyApp")
     config = {}
 
-    # The iterators yield the user directory first, so apply them in reverse to let it win
-    for config_dir in reversed(list(dirs.iter_config_paths())):
-        config_file = config_dir / "config.json"
-        if config_file.exists():
-            config.update(json.loads(config_file.read_text()))
+    for config_file in reversed(dirs.find_config_files("config.json")):
+        config.update(json.loads(config_file.read_text()))
 
-The same pattern works with :meth:`~platformdirs.api.PlatformDirsABC.iter_data_paths` for data files and
-:meth:`~platformdirs.api.PlatformDirsABC.iter_config_dirs` for string paths.
+The same pattern works with :meth:`~platformdirs.api.PlatformDirsABC.find_data_files` for data files.
 
 Finding a file in user or site directories
 ==========================================
@@ -191,10 +213,16 @@ site directories, and :meth:`~platformdirs.api.PlatformDirsABC.find_config_files
 
 Both search the directories of :meth:`~platformdirs.api.PlatformDirsABC.iter_config_paths` and match regular files only,
 so a directory named ``config.toml`` is skipped, as is a directory the user cannot search. They never create a
-directory, even with ``ensure_exists=True``. The name may contain subdirectories; an absolute path, a drive or a ``..``
-component raises :class:`ValueError`. The same pair exists for data, cache, state, log and runtime files, e.g.
-:meth:`~platformdirs.api.PlatformDirsABC.find_data_file`. A subclass that overrides an ``iter_*_paths`` method changes
-where the matching pair searches.
+directory, even with ``ensure_exists=True``.
+
+The name may contain subdirectories. A trailing separator or a final ``.``
+segment refers to a directory, so ``find_config_file("config.toml/")`` returns ``None`` and
+``find_config_files("config.toml/.")`` returns ``[]``. A null byte, an absolute path, a drive or a ``..`` component
+raises :class:`ValueError`.
+
+The same pair exists for data, cache, state, log and runtime
+files, e.g. :meth:`~platformdirs.api.PlatformDirsABC.find_data_file`. A subclass that overrides an ``iter_*_paths``
+method changes where the matching pair searches.
 
 Testing code that uses platformdirs
 ===================================
@@ -335,7 +363,7 @@ On Windows, ``platformdirs`` creates a two-level directory structure: ``AppData\
     user_data_dir("MyApp")
 
 Use an explicit author string when you publish multiple apps under the same organization. Use ``appauthor=False`` when
-you want a flat structure with just the app name. On non-Windows platforms, ``appauthor`` is always ignored.
+you want a flat structure with just the app name. Only Windows uses ``appauthor`` to build paths.
 
 Windows: roaming vs local profiles
 ==================================

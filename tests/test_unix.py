@@ -1095,6 +1095,109 @@ def test_find_runtime_file_below_rejected_xdg(runtime_temp_dir: Path, monkeypatc
     assert dirs.find_runtime_files("ready") == [placed]
 
 
+_UNPRIVILEGED: typing.Final[pytest.MarkDecorator] = pytest.mark.skipif(
+    sys.platform == "win32" or os.geteuid() == 0, reason="requires an unprivileged POSIX user"
+)
+
+
+@_UNPRIVILEGED
+@pytest.mark.parametrize("ensure_exists", [pytest.param(False, id="lookup"), pytest.param(True, id="ensure-exists")])
+def test_place_and_find_runtime_file_after_fallback(blocked_session: Path, temp_dir: Path, ensure_exists: bool) -> None:
+    with pytest.warns(RuntimeDirWarning):
+        placed = Unix("app").place_runtime_file("state")
+    assert placed == temp_dir / "app/state"
+    placed.touch()
+    dirs = Unix("app", ensure_exists=ensure_exists)
+    assert (dirs.find_runtime_file("state"), dirs.find_runtime_files("state")) == (placed, [placed])
+    assert list(Unix("app").iter_runtime_dirs()) == [str(blocked_session / "app")]
+
+
+@pytest.fixture
+def blocked_session(runtime_temp_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    _create(parent := runtime_temp_dir / "run", "mode-500")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(session := parent / "user" / "session"))
+    return session
+
+
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
+def test_find_runtime_file_in_system_fallback_of_missing_xdg(
+    default_dir: Path, system_root: Path, runtime_uid: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _create(default_dir, "private")
+    (default_dir / "app").mkdir()
+    (default_dir / "app/ready").touch()
+    is_file = os.path.isfile
+    monkeypatch.setattr(os.path, "isfile", lambda path: is_file(system_root / Path(path).relative_to("/")))
+    assert Unix("app").find_runtime_files("ready") == [Path(f"/run/user/{runtime_uid}/app/ready")]
+
+
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
+@pytest.mark.filterwarnings("error::platformdirs.RuntimeDirWarning")
+def test_search_of_missing_xdg_creates_no_fallback(temp_dir: Path) -> None:
+    assert Unix("app", ensure_exists=True).find_runtime_files("state") == []
+    assert not temp_dir.exists()
+
+
+@_POSIX_ONLY
+@pytest.mark.parametrize("kind", ["private", "missing"])
+def test_search_ignores_fallback_of_usable_xdg(session_dir: Path, temp_dir: Path, kind: str) -> None:
+    _create(session_dir, kind)
+    _create(temp_dir, "private")
+    (temp_dir / "app").mkdir()
+    (temp_dir / "app/state").touch()
+    assert Unix("app").find_runtime_files("state") == []
+    assert session_dir.exists() is (kind == "private")
+
+
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
+def test_search_honors_redirected_runtime_dir(temp_dir: Path) -> None:
+    class ProjectDirs(Unix):
+        @property
+        def user_runtime_dir(self) -> str:
+            return str(temp_dir / "project")
+
+    _create(temp_dir, "private")
+    (temp_dir / "state").touch()
+    assert ProjectDirs().find_runtime_files("state") == []
+
+
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
+@pytest.mark.parametrize("kind", ["private", "symlink"])
+def test_search_skips_planted_fallback_of_missing_xdg(temp_dir: Path, foreign: set[Path], kind: str) -> None:
+    _create(temp_dir, kind)
+    foreign.add(temp_dir)
+    (temp_dir / "app").mkdir()
+    (temp_dir / "app/state").touch()
+    assert (Unix("app").find_runtime_file("state"), Unix("app").find_runtime_files("state")) == (None, [])
+
+
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
+@pytest.mark.parametrize("mode", [pytest.param(0o770, id="group-writable"), pytest.param(0o777, id="world-writable")])
+def test_search_skips_writable_fallback_of_missing_xdg(temp_dir: Path, mode: int) -> None:
+    (temp_dir / "app").mkdir(parents=True)
+    temp_dir.chmod(mode)
+    (temp_dir / "app/state").touch()
+    assert (Unix("app").find_runtime_file("state"), Unix("app").find_runtime_files("state")) == (None, [])
+
+
+@_UNPRIVILEGED
+@pytest.mark.usefixtures("blocked_session")
+def test_find_runtime_files_lists_fallback_once(temp_dir: Path) -> None:
+    class ExtraDirs(Unix):
+        def iter_runtime_paths(self) -> typing.Iterator[Path]:
+            yield from super().iter_runtime_paths()
+            yield temp_dir
+
+    _create(temp_dir, "private")
+    (temp_dir / "state").touch()
+    assert ExtraDirs().find_runtime_files("state") == [temp_dir / "state"]
+
+
 @_POSIX_ONLY
 @pytest.mark.usefixtures("runtime_temp_dir")
 def test_find_runtime_file_in_system_fallback_below_xdg(
@@ -1182,13 +1285,14 @@ def test_runtime_temp_requires_trusted_parent(runtime_temp_dir: Path, ensure_exi
 
 @_POSIX_ONLY
 @pytest.mark.usefixtures("_as_root")
+@pytest.mark.parametrize("xdg", [pytest.param("ready", id="file"), pytest.param(".", id="site-dir")])
 def test_use_site_find_runtime_file_bypasses_xdg_runtime_dir(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, xdg: str
 ) -> None:
-    marker = tmp_path / "ready"
-    marker.touch()
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(marker))
-    mocker.patch("platformdirs.unix._UnixDefaults.site_runtime_dir", str(tmp_path))
+    _create(site := tmp_path / "site", "mode-755")
+    (marker := site / "ready").touch()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(site / xdg))
+    mocker.patch("platformdirs.unix._UnixDefaults.site_runtime_dir", str(site))
     assert unix.Unix(use_site_for_root=True).find_runtime_file("ready") == marker
 
 
@@ -1266,14 +1370,17 @@ def session_dir(runtime_temp_dir: Path, monkeypatch: pytest.MonkeyPatch) -> Path
     return path
 
 
-@_POSIX_ONLY
-@pytest.mark.parametrize(
+_NO_TEMP_ROOT: typing.Final[pytest.MarkDecorator] = pytest.mark.parametrize(
     ("target", "error"),
     [
         pytest.param("platformdirs.unix.TemporaryFile", PermissionError, id="no-safe-root"),
         pytest.param("platformdirs.unix.gettempdir", FileNotFoundError, id="no-temp-dir"),
     ],
 )
+
+
+@_POSIX_ONLY
+@_NO_TEMP_ROOT
 def test_find_runtime_files_with_xdg_and_no_temp_root(
     session_dir: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -1289,6 +1396,18 @@ def test_find_runtime_files_with_xdg_and_no_temp_root(
     monkeypatch.chdir(session_dir.parent)
     mocker.patch(target, autospec=True, side_effect=error)
     assert Unix(appname="app").find_runtime_files("app.sock") == [file]
+
+
+@_UNPRIVILEGED
+@_NO_TEMP_ROOT
+@pytest.mark.usefixtures("runtime_uid", "blocked_session")
+def test_find_runtime_files_with_missing_xdg_and_no_temp_root(
+    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, target: str, error: type[OSError]
+) -> None:
+    for name in ("TMPDIR", "TEMP", "TMP"):
+        monkeypatch.delenv(name, raising=False)
+    mocker.patch(target, autospec=True, side_effect=error)
+    assert Unix(appname="app").find_runtime_files("app.sock") == []
 
 
 @pytest.fixture
@@ -1448,7 +1567,7 @@ def test_without_home_site_dir_applies(dirs_class: type[Unix | MacOS], prop: str
         pytest.param(MacOS, "/home/app-user/Library/Application Support/app", id="macos"),
     ],
 )
-def test_unusable_home_uses_passwd_entry(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_unusable_home_uses_passwd_entry(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     monkeypatch: pytest.MonkeyPatch,
     mocker: MockerFixture,
     pwd: ModuleType,
@@ -1474,6 +1593,35 @@ def test_relative_passwd_home_raises(
         _ = dirs_class(appname="app").user_config_dir
 
 
+@pytest.mark.parametrize(
+    "environment",
+    [
+        pytest.param({}, id="unset"),
+        pytest.param({"HOME": ""}, id="empty"),
+        pytest.param({"HOME": "home"}, id="relative"),
+    ],
+)
+@pytest.mark.parametrize("dirs_class", _CLASSES)
+def test_empty_passwd_home_raises(
+    mocker: MockerFixture,
+    pwd: ModuleType,
+    dirs_class: type[Unix | MacOS],
+    environment: dict[str, str],
+) -> None:
+    mocker.patch.dict(os.environ, environment, clear=True)
+    entry = pwd.struct_passwd(("app-user", "x", 12345, 12345, "", "", "/bin/sh"))
+    mocker.patch.object(pwd, "getpwuid", return_value=entry, autospec=True)
+    with pytest.raises(RuntimeError, match=r"^could not determine the home directory for '~/"):
+        _ = dirs_class(appname="app").user_config_dir
+
+
+def test_root_passwd_home_resolves(mocker: MockerFixture, pwd: ModuleType) -> None:
+    mocker.patch.dict(os.environ, clear=True)
+    entry = pwd.struct_passwd(("app-user", "x", 12345, 12345, "", "/", "/bin/sh"))
+    mocker.patch.object(pwd, "getpwuid", return_value=entry, autospec=True)
+    assert Unix(appname="app").user_config_dir == "/.config/app"
+
+
 @pytest.mark.usefixtures("_clear_xdg_env", "_unknown_home")
 @pytest.mark.parametrize("dirs_class", _CLASSES)
 def test_place_file_without_home_creates_nothing(
@@ -1492,6 +1640,17 @@ def test_place_runtime_file_rejects_temp_fallback_of_other_owner(mocker: MockerF
     mocker.patch("platformdirs._runtime.geteuid", return_value=owner + 1, autospec=True)
     with pytest.raises(PermissionError, match=f"owned by uid {owner},"):
         Unix(appname="foo").place_runtime_file("app.sock")
+
+
+@_POSIX_ONLY
+@pytest.mark.usefixtures("runtime_uid")
+def test_place_runtime_file_rejects_group_writable_subdir(session_dir: Path) -> None:
+    _create(session_dir, "private")
+    _create(app := session_dir / "app", "private")
+    (sub_dir := app / "sub").mkdir()
+    sub_dir.chmod(0o775)
+    with pytest.raises(PermissionError, match=rf"{re.escape(str(sub_dir))}, writable by another user"):
+        Unix(appname="app").place_runtime_file("sub/app.sock")
 
 
 _MEDIA_DIR_CASES: typing.Final[tuple[tuple[str, str, str], ...]] = (
@@ -1518,7 +1677,7 @@ _MEDIA_DIR_CASES: typing.Final[tuple[tuple[str, str, str], ...]] = (
     ],
 )
 @pytest.mark.parametrize(("key", "prop", "default"), [pytest.param(*case, id=case[1]) for case in _MEDIA_DIR_CASES])
-def test_ensure_exists_creates_configured_media_dir_only(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_ensure_exists_creates_configured_media_dir_only(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     monkeypatch: pytest.MonkeyPatch,
     user_dirs_file: Path,
     tmp_path: Path,
@@ -1543,7 +1702,7 @@ def test_ensure_exists_creates_configured_media_dir_only(  # ruff:ignore[too-man
 @pytest.mark.parametrize("ensure_exists", [pytest.param(True, id="on"), pytest.param(False, id="off")])
 @pytest.mark.parametrize("suffix", ["dir", "path"])
 @pytest.mark.parametrize(("key", "prop"), [pytest.param(key, prop, id=prop) for key, prop, _ in _MEDIA_DIR_CASES])
-def test_ensure_exists_reaches_the_media_function(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_ensure_exists_reaches_the_media_function(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     mocker: MockerFixture,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -1568,7 +1727,7 @@ def test_ensure_exists_reaches_the_media_function(  # ruff:ignore[too-many-argum
     ],
 )
 @pytest.mark.parametrize("source", ["env", "user-dirs"])
-def test_ensure_exists_returns_dangling_media_symlink(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_ensure_exists_returns_dangling_media_symlink(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     monkeypatch: pytest.MonkeyPatch, user_dirs_file: Path, tmp_path: Path, key: str, prop: str, source: str
 ) -> None:
     (link := tmp_path / "media").symlink_to(tmp_path / "unmounted")
@@ -1699,7 +1858,7 @@ def test_iter_data_dirs_creates_only_the_consumed_dir(monkeypatch: pytest.Monkey
     ],
 )
 # parametrized case inputs
-def test_site_dir_ensure_exists_creates_only_the_returned_entries(  # ruff:ignore[too-many-arguments]
+def test_site_dir_ensure_exists_creates_only_the_returned_entries(  # ruff:ignore[too-many-parameters]
     monkeypatch: pytest.MonkeyPatch, posix_tmp_path: str, prop: str, env_var: str, multipath: bool, created: set[str]
 ) -> None:
     monkeypatch.setenv(env_var, f"{posix_tmp_path}/first{os.pathsep}{posix_tmp_path}/second")
@@ -1849,6 +2008,25 @@ def test_runtime_dir_rejects_relative_value(
 def test_site_applications_path_multipath_returns_first_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_DATA_DIRS", f"/custom/first{os.pathsep}/custom/second")
     assert Unix(multipath=True).site_applications_path == Path("/custom/first/applications")
+
+
+@pytest.mark.parametrize("dirs_class", [pytest.param(Unix, id="unix"), pytest.param(MacOS, id="macos")])
+@pytest.mark.parametrize(
+    ("prop", "suffix"),
+    [
+        pytest.param("site_data_dir", "foo", id="data"),
+        pytest.param("site_config_dir", "foo", id="config"),
+        pytest.param("site_applications_dir", "applications", id="applications"),
+    ],
+)
+def test_site_dirs_multipath_skips_duplicate_entries(
+    monkeypatch: pytest.MonkeyPatch, dirs_class: type[Unix | MacOS], prop: str, suffix: str
+) -> None:
+    value = os.pathsep.join(("/z/./second", "/a/first", "/a/first/", "/z/second"))
+    monkeypatch.setenv("XDG_DATA_DIRS", value)
+    monkeypatch.setenv("XDG_CONFIG_DIRS", value)
+    expected = os.pathsep.join((f"/z/./second{os.sep}{suffix}", f"/a/first{os.sep}{suffix}"))
+    assert getattr(dirs_class(appname="foo", multipath=True), prop) == expected
 
 
 def test_user_media_dir_from_user_dirs_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

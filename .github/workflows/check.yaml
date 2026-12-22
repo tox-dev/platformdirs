@@ -41,7 +41,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: 🐍 Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           version: latest-known
           python-version: "3.15"
@@ -100,7 +100,7 @@ jobs:
           pattern: .coverage.*
           merge-multiple: true
       - name: 🐍 Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           version: latest-known
           python-version: "3.15"
@@ -126,7 +126,7 @@ jobs:
           path: .tox/htmlcov
   check:
     name: 🔍 check
-    uses: tox-dev/github-workflows/.github/workflows/check.yaml@b34c57a8a06e7b043c2ddd0b6b7a8a778d7aa8f7 # 6.8.5
+    uses: tox-dev/github-workflows/.github/workflows/check.yaml@b9f1edf8ded87a4b7cf02bf504b23b3deac0309f # 6.9.0
     permissions:
       contents: read
     with:
@@ -151,7 +151,7 @@ jobs:
       dry-run: true
   hooks:
     name: 🧹 Hooks under the cooldown
-    uses: tox-dev/github-workflows/.github/workflows/cooled-hooks.yaml@b34c57a8a06e7b043c2ddd0b6b7a8a778d7aa8f7 # 6.8.5
+    uses: tox-dev/github-workflows/.github/workflows/cooled-hooks.yaml@b9f1edf8ded87a4b7cf02bf504b23b3deac0309f # 6.9.0
     permissions:
       contents: read
   gate:
@@ -162,6 +162,6 @@ jobs:
     permissions: {}
     steps:
       - name: 🚦 Require all needed jobs to pass
-        uses: tox-dev/github-workflows/required-checks@6.8.5
+        uses: tox-dev/github-workflows/required-checks@6.9.0
         with:
           needs: ${{ toJSON(needs) }}

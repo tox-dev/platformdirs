@@ -13,7 +13,7 @@ repos:
       - id: trailing-whitespace
         priority: 2
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: a76b92851fc9eede9f9bc4073eb55202f34eb0df # frozen: 0.39.0
+    rev: 5cd68003238a7d47422b94d96a5fa492667cc92c # frozen: 0.40.0
     hooks:
       - id: check-github-workflows
         priority: 8
@@ -24,35 +24,35 @@ repos:
       - id: codespell
         priority: 8
   - repo: https://github.com/tox-dev/tox-toml-fmt
-    rev: "522f1a9f55dca6596a20adaae2f1f08e61c0f0a4" # frozen: v1.11.3
+    rev: "309179ea5af45df5b10b359efebc350cc0d944bb" # frozen: v1.12.4
     hooks:
       - id: tox-toml-fmt
         priority: 3
   - repo: https://github.com/tox-dev/pyproject-fmt
-    rev: "3c6e76e10abcae02303212289efed3413350769c" # frozen: v2.30.6
+    rev: "6047d757bd7d8cf96bb6abdad75b15edd93f489b" # frozen: v2.31.4
     hooks:
       - id: pyproject-fmt
         priority: 3
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: "ef6cf06c079dd6b299dfc720b0f14400c9d168e1" # frozen: v0.17.5
+    rev: "38633d9dcfcefeec97cfd6ca7d3466f08dd696d4" # frozen: v0.17.7
     hooks:
       - id: ruff-check
         priority: 5
         args: ["--fix", "--unsafe-fixes", "--exit-non-zero-on-fix"]
   - repo: https://github.com/henryiii/flake8-lazy
-    rev: 7f268b3b3aaf7feca756ca610e37971382976365 # frozen: v0.11.0
+    rev: 902f401b8bf051ff7e0acb03c4bee38005204859 # frozen: v1.0.0
     hooks:
       - id: flake8-lazy
         priority: 4
         files: ^src/platformdirs/
         exclude: ^src/platformdirs/(android|unix)\.py$ # cache resets and patch targets require eager imports
   - repo: https://github.com/gaborbernat/simplint-pre-commit
-    rev: "6f12a88d7d6ebf3dd09ebddb1e6541e533d4efe0" # frozen: v0.14.2
+    rev: "6029b8bf79137b9b745060824ecb1ca538b86337" # frozen: v0.15.0
     hooks:
       - id: simplint
         priority: 6
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: "ef6cf06c079dd6b299dfc720b0f14400c9d168e1" # frozen: v0.17.5
+    rev: "38633d9dcfcefeec97cfd6ca7d3466f08dd696d4" # frozen: v0.17.7
     hooks:
       - id: ruff-format
         priority: 7
@@ -82,7 +82,7 @@ repos:
         additional_dependencies:
           - "sphinx==9.2.0"
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: 06a39750ec31860bb44f2acf67182c40016cd1e7 # frozen: v1.32.0
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1
     hooks:
       - id: zizmor
         priority: 8

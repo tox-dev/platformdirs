@@ -6,6 +6,122 @@
 
 .. towncrier release notes start
 
+.. _release-4-16-0:
+
+*********************
+ 4.16.0 (2026-12-18)
+*********************
+
+.. _release-4-16-0-changes:
+
+Changes
+=======
+
+- ``appname``, ``appauthor``, ``version`` and names passed to ``find_*_file`` or ``find_*_files`` now raise
+  ``ValueError`` if they contain a null byte (:pr:`782`) by :user:`Anshuman-Singhal` and :user:`gaborbernat`.
+
+.. _release-4-16-0-fixed:
+
+Fixed
+=====
+
+- Drop duplicate entries from multipath site directories when an XDG variable repeats a directory (:pr:`781`) by
+  :user:`Anshuman-Singhal` and :user:`gaborbernat`.
+- Skip relative paths in the Windows environment-variable fallback for the public share and shared Start Menu Programs.
+  Use ``C:`` for the public share fallback when ``SYSTEMDRIVE`` lacks a drive letter followed by a colon (:pr:`783`) by
+  :user:`Anshuman-Singhal` and :user:`gaborbernat`.
+
+.. _release-4-15-1:
+
+*********************
+ 4.15.1 (2026-12-15)
+*********************
+
+.. _release-4-15-1-documentation:
+
+Documentation
+=============
+
+- Preserve Mermaid diagrams, card titles and keyword-only separators in the Markdown documentation (:pr:`779`) by
+  :user:`gaborbernat`.
+
+.. _release-4-15-1-packaging:
+
+Packaging
+=========
+
+- Distribution packagers can set ``PYTHON_SBOM_DISABLE=1`` to build wheels without installing ``python-sbom``
+  (:pr:`779`) by :user:`gaborbernat`.
+
+.. _release-4-15-0:
+
+*********************
+ 4.15.0 (2026-12-14)
+*********************
+
+.. _release-4-15-0-changes:
+
+Changes
+=======
+
+- The ``place_*_file`` methods now raise ``ValueError`` for names that contain a null byte or end in a path separator or
+  a ``.`` segment (:pr:`777`) by :user:`allyxzs` and :user:`gaborbernat`.
+
+.. _release-4-15-0-fixed:
+
+Fixed
+=====
+
+- On Android, use the same ``Documents`` path for the desktop, projects, public share, templates and fonts directories
+  as :func:`~platformdirs.user_documents_dir`, even when Android reports a custom location (:pr:`772`) by
+  :user:`cosmoh8sgrass` and :user:`gaborbernat`.
+- On Unix, ``find_runtime_file`` and ``find_runtime_files`` now find files in the fallback directory when permissions
+  prevent ``place_runtime_file`` from creating a missing ``XDG_RUNTIME_DIR`` (:pr:`775`) by :user:`darrenhuai` and
+  :user:`gaborbernat`.
+
+.. _release-4-15-0-documentation:
+
+Documentation
+=============
+
+- Use ``find_config_files`` in the configuration merging example to skip directories named ``config.json`` (:pr:`776`)
+  by :user:`ChinesePrince07`.
+
+.. _release-4-14-10:
+
+**********************
+ 4.14.10 (2026-12-09)
+**********************
+
+.. _release-4-14-10-fixed:
+
+Fixed
+=====
+
+- Keep ``python -m platformdirs`` reporting when Unix finds no usable temporary directory for the runtime fallback, such
+  as on a read-only file system, instead of stopping with a ``FileNotFoundError`` traceback (:pr:`763`) by
+  :user:`YouKnowChatta`.
+- Keep macOS runtime file searches on the native fallback when an XDG runtime directory cannot be accessed on Python
+  3.13 and older (:pr:`756`) by :user:`Gaurakumar-s` and :user:`gaborbernat`.
+- Place runtime files inside ``isolated_dirs()`` when a parent of the root is group-writable, such as a project created
+  with umask ``002``. Placement there uses the same checks as the other ``place_*_file`` methods (:pr:`759`) by
+  :user:`darrenhuai` and :user:`gaborbernat`.
+- Raise ``RuntimeError`` on Unix, macOS and iOS when the password database home directory is empty and ``HOME`` is
+  unset, empty or relative, instead of rooting user directories at ``/`` (:pr:`757`) by :user:`sagaragas` and
+  :user:`gaborbernat`.
+- With ``PUBLIC`` unset or empty, ``CSIDL_PUBLIC`` now falls back to ``%SystemDrive%\Users\Public`` instead of a folder
+  next to the user's home (:pr:`765`) by :user:`TranHoaiPhu` and :user:`gaborbernat`.
+
+.. _release-4-14-10-documentation:
+
+Documentation
+=============
+
+- Clarify which directory accessors support ``multipath`` and how to get individual paths (:pr:`764`) by
+  :user:`ChinesePrince07` and :user:`gaborbernat`.
+- Document how to fix ``PermissionError: <dir>, writable by another user`` in GitLab CI, where the runner makes the
+  build directories world-writable (:pr:`762`) by :user:`gaborbernat`.
+
 .. _release-4-14-9:
 
 *********************

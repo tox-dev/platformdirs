@@ -25,13 +25,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: 🐍 Install uv
-        uses: astral-sh/setup-uv@v10.3.3
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           version: latest-known
           python-version: "3.15"
           enable-cache: false
       - name: 🏗️ Build distributions
-        uses: tox-dev/github-workflows/build-python-distribution@6.8.5
+        uses: tox-dev/github-workflows/build-python-distribution@6.9.0
       - name: 📤 Upload distributions
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -41,7 +41,7 @@ jobs:
   build:
     name: 🏗️ Build
     if: startsWith(github.ref, 'refs/tags/')
-    uses: tox-dev/github-workflows/.github/workflows/validate-python-release.yaml@b34c57a8a06e7b043c2ddd0b6b7a8a778d7aa8f7 # 6.8.5
+    uses: tox-dev/github-workflows/.github/workflows/validate-python-release.yaml@b9f1edf8ded87a4b7cf02bf504b23b3deac0309f # 6.9.0
     permissions:
       contents: read
   release:
@@ -66,7 +66,7 @@ jobs:
   notes:
     name: 📝 Render GitHub Release notes
     if: startsWith(github.ref, 'refs/tags/')
-    uses: tox-dev/github-workflows/.github/workflows/release-notes.yaml@b34c57a8a06e7b043c2ddd0b6b7a8a778d7aa8f7 # 6.8.5
+    uses: tox-dev/github-workflows/.github/workflows/release-notes.yaml@b9f1edf8ded87a4b7cf02bf504b23b3deac0309f # 6.9.0
     permissions:
       contents: read
     with:
@@ -76,7 +76,7 @@ jobs:
   github-release:
     name: 🚀 Publish GitHub Release
     needs: [build, release, notes]
-    uses: tox-dev/github-workflows/.github/workflows/github-release.yaml@b34c57a8a06e7b043c2ddd0b6b7a8a778d7aa8f7 # 6.8.5
+    uses: tox-dev/github-workflows/.github/workflows/github-release.yaml@b9f1edf8ded87a4b7cf02bf504b23b3deac0309f # 6.9.0
     permissions:
       contents: write
     with:
