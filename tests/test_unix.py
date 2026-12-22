@@ -2854,6 +2854,10 @@ def test_user_dirs_double_quoted_backslashes(
         pytest.param('XDG_DOCUMENTS_DIR="/data/$HOMEWORK"\n', "/data/$HOMEWORK", id="home-only-as-prefix"),
         pytest.param('XDG_DOCUMENTS_DIR="$HOMEWORK/Docs"\n', "~/Documents", id="home-prefix-needs-slash"),
         pytest.param('XDG_DOCUMENTS_DIR="$HOME"\n', "~", id="home-itself"),
+        pytest.param('XDG_DOCUMENTS_DIR="$HOME/Bad\x00Path"\n', "~/Documents", id="null-byte"),
+        pytest.param(
+            'XDG_DOCUMENTS_DIR="$HOME/Docs"\nXDG_DOCUMENTS_DIR=/bad\x00path\n', "~/Docs", id="null-byte-reassignment"
+        ),
         pytest.param('XDG_DOCUMENTS_DIR="Docs"\n', "~/Documents", id="relative-ignored"),
         pytest.param(
             'XDG_DOCUMENTS_DIR="$HOME/Docs"\nXDG_DOCUMENTS_DIR="Docs"\n', "~/Docs", id="relative-reassignment-ignored"

@@ -212,6 +212,7 @@ On Linux, media dirs are defined by the `XDG user-dirs specification
 be an absolute path or it is ignored. The ``user-dirs.dirs`` file must be a regular file owned by root or the effective
 user, without group or other write permission. Each parent and symlink must belong to root or the effective user.
 A group-writable parent such as ``~/.config`` at ``0775`` is allowed. World-writable parents require the sticky bit.
+Entries containing a null byte in the path are ignored, so an earlier valid assignment still applies.
 macOS uses the environment variables and otherwise returns the platform default. Windows uses the platform default.
 
 Media and user-facing directories
