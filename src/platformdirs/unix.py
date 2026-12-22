@@ -310,6 +310,8 @@ def _trusted_user_dirs(stream: TextIO) -> bool:
 
 def _resolve_user_dirs_value(entry: re.Match[str]) -> str | None:
     value = entry["bare"] if entry["quoted"] is None else entry["quoted"]
+    if "\x00" in value:
+        return None
     if value == "$HOME" or value.startswith("$HOME/"):
         # A home of / would give "//Desktop", which pathlib keeps as a distinct root.
         prefix, value = expand_user("~").rstrip("/"), value.removeprefix("$HOME")
