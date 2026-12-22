@@ -1749,7 +1749,7 @@ def test_ensure_exists_returns_dangling_media_symlink(  # ruff:ignore[too-many-p
     ],
 )
 @pytest.mark.parametrize("source", ["env", "user-dirs"])
-def test_ensure_exists_returns_media_symlink_into_unsearchable_directory(  # ruff:ignore[too-many-arguments]  # parametrized case inputs
+def test_ensure_exists_returns_media_symlink_into_unsearchable_directory(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
     monkeypatch: pytest.MonkeyPatch, user_dirs_file: Path, tmp_path: Path, key: str, prop: str, source: str
 ) -> None:
     # Like ~/Music pointing into a mount point that only root can search while the share is not mounted.

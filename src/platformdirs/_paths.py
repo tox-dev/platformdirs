@@ -39,7 +39,7 @@ def create_checked_directories(path: Path, *, private: bool, policy: _Policy) ->
         try:
             existing.mkdir(mode=mode)
         except FileExistsError:
-            if not os.path.isdir(existing):  # ruff:ignore[os-path-isdir]
+            if not os.path.isdir(existing):  # ruff:ignore[os-path-isdir]  # Path.is_dir raises before 3.14
                 raise
         info = os.lstat(existing)
         if info.st_uid not in owners:
