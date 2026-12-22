@@ -220,7 +220,6 @@ def test_appauthor_explicit() -> None:
     [
         pytest.param("CSIDL_APPDATA", "APPDATA", r"C:\Users\Test\AppData\Roaming", id="appdata"),
         pytest.param("CSIDL_LOCAL_APPDATA", "LOCALAPPDATA", r"C:\Users\Test\AppData\Local", id="local_appdata"),
-        pytest.param("CSIDL_COMMON_APPDATA", "ALLUSERSPROFILE", r"C:\ProgramData", id="common_appdata"),
     ],
 )
 def test_get_win_folder_from_env_vars_direct(
@@ -318,6 +317,8 @@ def test_get_win_folder_from_env_vars_empty_base(
             r"D:\ProgramData",
             id="programdata-empty",
         ),
+        pytest.param({}, r"C:\ProgramData", id="both-unset"),
+        pytest.param({"ALLUSERSPROFILE": r"D:ProgramData"}, r"C:\ProgramData", id="drive-relative-all-users-profile"),
         pytest.param({"PROGRAMDATA": "", "ALLUSERSPROFILE": ""}, r"C:\ProgramData", id="both-empty"),
         pytest.param(
             {"PROGRAMDATA": r"relative\ProgramData", "ALLUSERSPROFILE": r"D:\ProgramData"},
@@ -336,10 +337,11 @@ def test_get_win_folder_from_env_vars_empty_base(
         ),
     ],
 )
-def test_get_win_folder_from_env_vars_common_programs(
+def test_get_win_folder_from_env_vars_shared_folders(
     mocker: MockerFixture, env: dict[str, str], expected_base: str
 ) -> None:
     mocker.patch.dict(os.environ, env, clear=True)
+    assert get_win_folder_from_env_vars("CSIDL_COMMON_APPDATA") == expected_base
     assert get_win_folder_from_env_vars("CSIDL_COMMON_PROGRAMS") == str(
         Path(expected_base, "Microsoft", "Windows", "Start Menu", "Programs")
     )
@@ -691,7 +693,7 @@ def test_get_win_folder_from_env_vars_knows_every_known_folder(
     monkeypatch.setenv("USERPROFILE", r"C:\Users\Test")
     monkeypatch.setenv("APPDATA", r"C:\Users\Test\AppData\Roaming")
     monkeypatch.setenv("LOCALAPPDATA", r"C:\Users\Test\AppData\Local")
-    monkeypatch.setenv("ALLUSERSPROFILE", r"C:\ProgramData")
+    monkeypatch.setenv("PROGRAMDATA", r"C:\ProgramData")
     monkeypatch.setenv("PUBLIC", r"C:\Users\Public")
     assert get_win_folder_from_env_vars(csidl_name).startswith("C:")
 
