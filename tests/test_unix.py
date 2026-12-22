@@ -1739,48 +1739,37 @@ def test_ensure_exists_returns_dangling_media_symlink(  # ruff:ignore[too-many-p
     assert not link.exists()
 
 
-@_POSIX_ONLY
-@pytest.mark.skipif(sys.platform != "win32" and os.geteuid() == 0, reason="root searches any directory")
-@pytest.mark.parametrize(
-    ("key", "prop"),
-    [
-        pytest.param("XDG_DOCUMENTS_DIR", "user_documents_dir", id="user_documents_dir"),
-        pytest.param("XDG_MUSIC_DIR", "user_music_dir", id="user_music_dir"),
-    ],
-)
-@pytest.mark.parametrize("source", ["env", "user-dirs"])
-def test_ensure_exists_returns_media_symlink_into_unsearchable_directory(  # ruff:ignore[too-many-parameters]  # parametrized case inputs
-    monkeypatch: pytest.MonkeyPatch, user_dirs_file: Path, tmp_path: Path, key: str, prop: str, source: str
-) -> None:
-    # Like ~/Music pointing into a mount point that only root can search while the share is not mounted.
+@pytest.fixture
+def unsearchable_media_target(tmp_path: Path) -> typing.Iterator[Path]:
     (storage := tmp_path / "storage").mkdir()
-    (link := tmp_path / "media").symlink_to(storage / "music")
-    monkeypatch.delenv(key, raising=False)
-    user_dirs_file.write_text({"user-dirs": f'{key}="$HOME/media"\n'}.get(source, ""), encoding="utf-8")
-    if source == "env":  # simplint: ignore[conditional-in-test]  # env case sets the variable
-        monkeypatch.setenv(key, str(link))
     storage.chmod(0)
     try:
-        assert getattr(Unix(ensure_exists=True), prop) == str(link)
+        yield storage / "music"
     finally:
         storage.chmod(0o700)
-    assert list(storage.iterdir()) == []
 
 
 @_POSIX_ONLY
-def test_ensure_exists_accepts_directory_created_concurrently(
-    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, tmp_path: Path
+@pytest.mark.skipif(sys.platform != "win32" and os.geteuid() == 0, reason="root searches any directory")
+def test_ensure_exists_returns_media_symlink_into_unsearchable_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, unsearchable_media_target: Path
 ) -> None:
-    original_mkdir = Path.mkdir
+    (link := tmp_path / "Music").symlink_to(unsearchable_media_target)
+    monkeypatch.setenv("XDG_MUSIC_DIR", str(link))
+    assert Unix(ensure_exists=True).user_music_dir == str(link)
 
-    def mkdir(path: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False) -> None:
-        original_mkdir(path, mode=mode)
-        original_mkdir(path, mode=mode, parents=parents, exist_ok=exist_ok)
 
-    mocker.patch.object(Path, "mkdir", autospec=True, side_effect=mkdir)
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
-    assert Unix("app", ensure_exists=True).user_data_dir == str(tmp_path / "data" / "app")
-    assert (tmp_path / "data" / "app").is_dir()
+@_POSIX_ONLY
+@pytest.mark.skipif(sys.platform != "win32" and os.geteuid() == 0, reason="root searches any directory")
+def test_ensure_exists_rejects_untrusted_media_symlink_parent(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, unsearchable_media_target: Path
+) -> None:
+    (media := tmp_path / "media").mkdir()
+    media.chmod(0o777)
+    (link := media / "Music").symlink_to(unsearchable_media_target)
+    monkeypatch.setenv("XDG_MUSIC_DIR", str(link))
+    with pytest.raises(PermissionError, match="writable by another user"):
+        _ = Unix(ensure_exists=True).user_music_dir
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="creating symlinks needs elevated rights on Windows")

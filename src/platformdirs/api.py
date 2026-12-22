@@ -476,8 +476,18 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         try:
             self._optionally_create_directory(path, private=False)
         except FileExistsError:
-            # Path.exists raises before Python 3.14 when the link points into an unsearchable directory.
-            if not os.path.islink(path) or os.path.exists(path):  # ruff:ignore[os-path-islink, os-path-exists]
+            if not (directory := Path(path)).is_symlink() or directory.exists():
+                raise
+        except PermissionError as error:
+            directory = Path(path).absolute()
+            if error.filename != str(directory) or not directory.is_symlink():
+                raise
+            # Before Python 3.14, a permission error while following the link can interrupt directory creation.
+            try:
+                directory.stat()
+            except PermissionError:
+                self._optionally_create_directory(str(directory.parent), private=False)
+            else:
                 raise
 
     def _select_site_dirs(self, dirs: list[str]) -> str:

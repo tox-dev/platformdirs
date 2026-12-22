@@ -22,8 +22,7 @@ if TYPE_CHECKING:
 def create_checked_directories(path: Path, *, private: bool, policy: _Policy) -> None:
     absolute = path.absolute()
     existing = absolute
-    # Path.is_dir and Path.mkdir raise on an unsearchable directory before Python 3.14, also through a symlink.
-    while not os.path.isdir(existing):  # ruff:ignore[os-path-isdir]
+    while not existing.is_dir():
         existing = existing.parent
     if policy == "site-lookup" and existing != absolute:
         policy = "site"
@@ -36,11 +35,7 @@ def create_checked_directories(path: Path, *, private: bool, policy: _Policy) ->
     mode = 0o700 if private else 0o777 & ~writable
     for component in absolute.relative_to(existing).parts:
         existing /= component
-        try:
-            existing.mkdir(mode=mode)
-        except FileExistsError:
-            if not os.path.isdir(existing):  # ruff:ignore[os-path-isdir]  # Path.is_dir raises before 3.14
-                raise
+        existing.mkdir(mode=mode, exist_ok=True)
         info = os.lstat(existing)
         if info.st_uid not in owners:
             msg = f"{existing} is not a trusted directory"
