@@ -309,6 +309,17 @@ def _pyjnius(classes: dict[str, SimpleNamespace]) -> SimpleNamespace:
 
 
 @pytest.mark.usefixtures("_clear_android_caches", "_posix_path_join")
+def test_android_folder_from_service_without_activity_class(
+    mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app_folder = "/data/user/10/org.example.app"
+    classes = {"org.kivy.android.PythonService": SimpleNamespace(mService=_context(app_folder))}
+    mocker.patch.dict(sys.modules, {"jnius": _pyjnius(classes), "android": None})
+    monkeypatch.setattr(sys, "path", [])
+    assert Android(appname="app").user_data_dir == f"{app_folder}/files/app"
+
+
+@pytest.mark.usefixtures("_clear_android_caches", "_posix_path_join")
 def test_android_folder_without_python_for_android_uses_sys_path(
     mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
