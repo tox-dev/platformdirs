@@ -289,7 +289,7 @@ def _context(app_folder: str) -> SimpleNamespace:
 def test_android_folder_from_python_for_android(
     mocker: MockerFixture,
     monkeypatch: pytest.MonkeyPatch,
-    activity: SimpleNamespace | None | object,
+    activity: SimpleNamespace | object | None,
     service: SimpleNamespace | None,
 ) -> None:
     classes = {"org.kivy.android.PythonService": SimpleNamespace(mService=service)}
