@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-__lazy_modules__ = ["platformdirs"]
+__lazy_modules__ = ["io", "platformdirs"]
+
+import sys
+from io import TextIOWrapper
 
 from platformdirs import PlatformDirs, __version__
 
@@ -44,6 +47,10 @@ PROPS: Final[tuple[str, ...]] = (
 
 
 def main() -> None:
+    if isinstance(sys.stdout, TextIOWrapper):
+        # Redirected Windows output uses a code page that may not hold every folder name.
+        sys.stdout.reconfigure(errors="backslashreplace")
+
     app_name = "MyApp"
     app_author = "MyCompany"
 
