@@ -20,12 +20,16 @@ def android_folder() -> str | None:
     with suppress(ImportError):
         from jnius import JavaException, autoclass  # ruff:ignore[import-outside-top-level]  # jnius exists only on Android  # ty: ignore[import-not-found]
 
-        with suppress(JavaException):
-            # A python-for-android service runs in its own process, where the activity is null.
-            if (context := autoclass("org.kivy.android.PythonActivity").mActivity) is None:
-                context = autoclass("org.kivy.android.PythonService").mService
-            if context is not None:
-                result = context.getFilesDir().getParentFile().getAbsolutePath()
+        # A python-for-android service runs in its own process, where the activity is null, and a service-only build
+        # may not ship the activity class at all. Probe each class on its own so a missing one falls through.
+        for class_name, attribute in (
+            ("org.kivy.android.PythonActivity", "mActivity"),
+            ("org.kivy.android.PythonService", "mService"),
+        ):
+            with suppress(JavaException):
+                if (context := getattr(autoclass(class_name), attribute)) is not None:
+                    result = context.getFilesDir().getParentFile().getAbsolutePath()
+                    break
     if result is None:
         # This path only works for apps in regular internal storage.
         for path in sys.path:

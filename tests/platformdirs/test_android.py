@@ -269,6 +269,9 @@ def _posix_path_join(mocker: MockerFixture) -> None:
     mocker.patch("platformdirs.android.os.path.join", lambda *args: "/".join(args))
 
 
+_MISSING: Final = object()
+
+
 def _context(app_folder: str) -> SimpleNamespace:
     app_dir = SimpleNamespace(getAbsolutePath=lambda: app_folder)
     return SimpleNamespace(getFilesDir=lambda: SimpleNamespace(getParentFile=lambda: app_dir))
@@ -280,18 +283,18 @@ def _context(app_folder: str) -> SimpleNamespace:
     [
         pytest.param(_context("/data/user/10/org.example.app"), None, id="activity"),
         pytest.param(None, _context("/data/user/10/org.example.app"), id="service"),
+        pytest.param(_MISSING, _context("/data/user/10/org.example.app"), id="service-without-activity-class"),
     ],
 )
 def test_android_folder_from_python_for_android(
     mocker: MockerFixture,
     monkeypatch: pytest.MonkeyPatch,
-    activity: SimpleNamespace | None,
+    activity: SimpleNamespace | None | object,
     service: SimpleNamespace | None,
 ) -> None:
-    classes = {
-        "org.kivy.android.PythonActivity": SimpleNamespace(mActivity=activity),
-        "org.kivy.android.PythonService": SimpleNamespace(mService=service),
-    }
+    classes = {"org.kivy.android.PythonService": SimpleNamespace(mService=service)}
+    if activity is not _MISSING:
+        classes["org.kivy.android.PythonActivity"] = SimpleNamespace(mActivity=activity)
     mocker.patch.dict(sys.modules, {"jnius": _pyjnius(classes), "android": None})
     monkeypatch.setattr(sys, "path", [])
     assert Android(appname="app").user_data_dir == "/data/user/10/org.example.app/files/app"
