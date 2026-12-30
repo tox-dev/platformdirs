@@ -34,6 +34,8 @@ def isolated_dirs(root: str | os.PathLike[str]) -> Generator[Path, None, None]:
 
     On Unix, ``use_site_for_root`` is ignored inside the context so user and site directories keep separate kinds. A
     relative ``root`` is made absolute on entry, so changing the working directory does not move the isolation root.
+    With ``ensure_exists``, media directories are created under ``root``, as XDG-configured media directories are
+    outside it; the fresh root has no desktop session to provide them.
 
     :param root: directory that holds the redirected directories
 
@@ -56,10 +58,25 @@ def isolated_dirs(root: str | os.PathLike[str]) -> Generator[Path, None, None]:
         "user_preference",
     })
 
+    media_kinds: Final[frozenset[str]] = frozenset({
+        "user_documents",
+        "user_downloads",
+        "user_pictures",
+        "user_videos",
+        "user_music",
+        "user_desktop",
+        "user_projects",
+        "user_publicshare",
+        "user_templates",
+    })
+
     base = Path(root).absolute()
     patches = {
         name: _redirect(
-            base / (kind := name.removesuffix("_dir")), app=kind in app_kinds, private=kind.startswith("user_")
+            base / (kind := name.removesuffix("_dir")),
+            app=kind in app_kinds,
+            media=kind in media_kinds,
+            private=kind.startswith("user_"),
         )
         for name in PlatformDirsABC.__abstractmethods__
     }
@@ -75,9 +92,14 @@ def isolated_dirs(root: str | os.PathLike[str]) -> Generator[Path, None, None]:
         yield base
 
 
-def _redirect(path: Path, *, app: bool, private: bool) -> property:
+def _redirect(path: Path, *, app: bool, media: bool, private: bool) -> property:
     def resolve(self: PlatformDirsABC) -> str:
-        return self._append_app_name_and_version(str(path), private=private) if app else str(path)
+        if app:
+            return self._append_app_name_and_version(str(path), private=private)
+        if media:
+            # The caller configured this media directory by choosing the isolation root, like an XDG media variable.
+            self._optionally_create_media_directory(str(path))
+        return str(path)
 
     return property(resolve)
 
