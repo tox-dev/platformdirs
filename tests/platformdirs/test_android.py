@@ -200,7 +200,8 @@ def test_android_folder_from_sys_path(
 ) -> None:
     mocker.patch.dict(sys.modules, {"jnius": None, "android": None})
 
-    monkeypatch.setattr(sys, "path", ["/A", "/B", path])
+    # Python ignores non-string entries when searching sys.path.
+    monkeypatch.setattr(sys, "path", ["/A", Path("/data/data/ignored/files"), b"/B", path])
 
     assert Android().user_data_path == Path(expected, "files")
 

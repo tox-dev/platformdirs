@@ -27,13 +27,15 @@ def android_folder() -> str | None:
             if context is not None:
                 result = context.getFilesDir().getParentFile().getAbsolutePath()
     if result is None:
+        # Like the import machinery, skip non-string entries in sys.path.
+        paths = [entry for entry in sys.path if isinstance(entry, str)]
         # This path only works for apps in regular internal storage.
-        for path in sys.path:
+        for path in paths:
             if match := _ANDROID_FOLDER_PATTERN.match(path):
                 result = match["folder"]
                 break
     if result is None:
-        for path in sys.path:
+        for path in paths:
             if match := _ANDROID_FOLDER_PATTERN_2.match(path):
                 result = match["folder"]
                 break
