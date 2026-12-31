@@ -417,12 +417,14 @@ def test_platform_on_win32(monkeypatch: pytest.MonkeyPatch, mocker: MockerFixtur
         sys.modules["platformdirs.unix"] = prev_unix
 
 
-@pytest.mark.parametrize("uid", [0, 1234])
+@pytest.mark.usefixtures("_clear_xdg_env")
+@pytest.mark.parametrize(("uid", "expected_config_dir"), [(0, "/etc/xdg/app"), (1234, "/home/example/.config/app")])
 def test_platform_without_geteuid(
-    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, runtime_temp_dir: Path, uid: int
+    monkeypatch: pytest.MonkeyPatch, mocker: MockerFixture, runtime_temp_dir: Path, uid: int, expected_config_dir: str
 ) -> None:
     monkeypatch.setattr(sys, "platform", "emscripten")
     monkeypatch.delattr(os, "geteuid", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", "/home/example/.config")
     getuid = mocker.patch(  # simplint: ignore[mock-without-spec]  # getuid absent on Windows
         "os.getuid", return_value=uid, create=True
     )
@@ -442,7 +444,7 @@ def test_platform_without_geteuid(
     with _fallback_warning(expected=True):
         assert Path(dirs.user_runtime_dir) == runtime_temp_dir / f"runtime-{uid}" / "app"
     config_dir = unix.Unix(appname="app", use_site_for_root=True).user_config_dir
-    assert Path(config_dir) == Path({0: "/etc/xdg/app"}.get(uid, dirs.user_config_dir))
+    assert Path(config_dir) == Path(expected_config_dir)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows ignores POSIX mode bits")
