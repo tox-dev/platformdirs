@@ -297,6 +297,17 @@ def test_android_folder_from_python_for_android(
     assert Android(appname="app").user_data_dir == "/data/user/10/org.example.app/files/app"
 
 
+@pytest.mark.usefixtures("_clear_android_caches", "_posix_path_join")
+def test_android_folder_service_class_without_activity_class(
+    mocker: MockerFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    classes = {"org.kivy.android.PythonService": SimpleNamespace(mService=_context("/data/user/10/org.example.app"))}
+    mocker.patch.dict(sys.modules, {"jnius": _pyjnius(classes), "android": None})
+    monkeypatch.setattr(sys, "path", [])
+    assert Android(appname="app").user_data_dir == "/data/user/10/org.example.app/files/app"
+
+
 def _pyjnius(classes: dict[str, SimpleNamespace]) -> SimpleNamespace:
     # pyjnius raises JavaException for an unknown class and for an instance method called on a class object
     def autoclass(name: str) -> SimpleNamespace:
