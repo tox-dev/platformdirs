@@ -309,6 +309,17 @@ def _pyjnius(classes: dict[str, SimpleNamespace]) -> SimpleNamespace:
 
 
 @pytest.mark.usefixtures("_clear_android_caches", "_posix_path_join")
+def test_android_folder_falls_back_to_the_service_without_the_activity_class(
+    mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A service-only python-for-android build has no PythonActivity class at all, so the lookup for it raises.
+    classes = {"org.kivy.android.PythonService": SimpleNamespace(mService=_context("/data/user/10/org.example.app"))}
+    mocker.patch.dict(sys.modules, {"jnius": _pyjnius(classes), "android": None})
+    monkeypatch.setattr(sys, "path", [])
+    assert Android(appname="app").user_data_dir == "/data/user/10/org.example.app/files/app"
+
+
+@pytest.mark.usefixtures("_clear_android_caches", "_posix_path_join")
 def test_android_folder_without_python_for_android_uses_sys_path(
     mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
