@@ -221,10 +221,12 @@ def _is_fully_qualified(path: str) -> bool:
         return _names_share(norm[8:])
     drive, tail = ntpath.splitdrive(norm)
     if drive[:4] in {"\\\\?\\", "\\\\.\\"}:
-        # A device drive letter needs its root; another device namespace, such as Volume{GUID}, needs a name.
-        return tail.startswith("\\") if drive[5:6] == ":" else bool(drive[4:])
+        # A device drive letter needs an ASCII letter and its root; another device namespace needs a name.
+        if drive[5:6] == ":":
+            return drive[4] in string.ascii_letters and tail.startswith("\\")
+        return bool(drive[4:])
     if not drive.startswith("\\"):
-        return bool(drive) and tail.startswith("\\")
+        return bool(drive) and drive[0] in string.ascii_letters and tail.startswith("\\")
     return _names_share(drive[2:])
 
 
