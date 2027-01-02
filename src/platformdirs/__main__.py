@@ -47,8 +47,9 @@ PROPS: Final[tuple[str, ...]] = (
 
 
 def main() -> None:
-    if isinstance(sys.stdout, TextIOWrapper):
-        # Redirected Windows output uses a code page that may not hold every folder name.
+    # Redirected Windows output uses a code page that may not hold every folder name. Keep any other handler, such as
+    # the surrogateescape of UTF-8 mode, which writes undecodable POSIX names back as their original bytes.
+    if isinstance(sys.stdout, TextIOWrapper) and sys.stdout.errors == "strict":
         sys.stdout.reconfigure(errors="backslashreplace")
 
     app_name = "MyApp"

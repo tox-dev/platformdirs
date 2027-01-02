@@ -30,19 +30,28 @@ def test_run_as_module() -> None:
         assert prop in out
 
 
-def test_run_as_module_escapes_folder_names_the_output_encoding_lacks(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("io_encoding", "shown"),
+    [
+        pytest.param("cp1252", "\\u0418\\u0432\\u0430\\u043d", id="strict-escaped"),
+        pytest.param("cp1252:replace", "????", id="chosen-handler-kept"),
+    ],
+)
+def test_run_as_module_reports_folder_names_the_output_encoding_lacks(
+    tmp_path: Path, io_encoding: str, shown: str
+) -> None:
     # A report redirected to a file on Windows uses the ANSI code page, which holds only some folder names.
     folder: Final[str] = str(tmp_path / "\u0418\u0432\u0430\u043d")
     env: Final[dict[str, str]] = {
         **os.environ,
-        "PYTHONIOENCODING": "cp1252",
+        "PYTHONIOENCODING": io_encoding,
         "WIN_PD_OVERRIDE_LOCAL_APPDATA": folder,
         "XDG_DATA_HOME": folder,
     }
 
     out: Final[str] = check_output([sys.executable, "-m", "platformdirs"], env=env).decode("cp1252")
 
-    assert "\\u0418\\u0432\\u0430\\u043d" in out
+    assert f"{os.sep}{shown}{os.sep}" in out
     assert out.splitlines()[-1].startswith("site_runtime_dir: ")
 
 
