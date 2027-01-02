@@ -877,7 +877,7 @@ def test_place_file_inherits_parent_acl(
 ) -> None:
     base = tmp_path / "base"
     monkeypatch.setitem(_WIN_FOLDERS, "CSIDL_LOCAL_APPDATA", str(base))
-    path = getattr(Windows("app", "author", roaming=False), f"place_{kind}_file")("sub/app.toml")
+    path = getattr(Windows("app", "author"), f"place_{kind}_file")("sub/app.toml")
     assert base in path.parents
     created = [parent for parent in path.parents if parent.is_relative_to(base)]
     assert [entry for entry in created if not inherits_acl(entry)] == []

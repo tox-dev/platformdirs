@@ -625,7 +625,7 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         if self._has_directory_suffix(relative):
             msg = f"name must point to a file, got {relative!r}"
             raise ValueError(msg)
-        # Resolve the path first so directory creation applies the same policy to every missing parent.
+        # Under ensure_exists the lookup itself would create the user directory with the default mode, not 0o700.
         (lookup := copy(self)).ensure_exists = False
         # Under multipath *_dir joins the site directories with os.pathsep, so place under the single *_path.
         _ensure_home_known(str(directory := user_path(lookup)))
