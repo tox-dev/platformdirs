@@ -274,7 +274,9 @@ isolates under ``tmp_path`` and yields the root:
 
 Each kind lands in ``<root>/<kind>``, for example ``<root>/user_config/MyApp``, and the module-level functions follow
 the same layout. A relative root is made absolute on entry, so changing the working directory inside the context does
-not move it. On Unix, isolation ignores ``use_site_for_root`` so user and site kinds stay separate even for root.
+not move it. On Unix, isolation ignores ``use_site_for_root`` so user and site kinds stay separate even for root. With
+``ensure_exists=True``, media directories are created under the root, as XDG-configured media directories are outside
+it.
 
 All threads share the same redirect. When contexts overlap, every thread sees the newest active root. Closing an older
 context leaves that root in effect. Use separate processes if concurrent tests need different roots.

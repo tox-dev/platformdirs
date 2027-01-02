@@ -173,6 +173,34 @@ def test_isolated_dirs_ensure_exists_creates_under_root(tmp_path: Path) -> None:
         assert platformdirs.PlatformDirs("app", ensure_exists=True).user_cache_path.is_dir()
 
 
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "user_documents",
+        "user_downloads",
+        "user_pictures",
+        "user_videos",
+        "user_music",
+        "user_desktop",
+        "user_projects",
+        "user_publicshare",
+        "user_templates",
+    ],
+)
+def test_isolated_dirs_ensure_exists_creates_media_dirs(tmp_path: Path, kind: str) -> None:
+    with isolated_dirs(tmp_path):
+        path = getattr(platformdirs.PlatformDirs("app", ensure_exists=True), f"{kind}_path")
+    assert path == tmp_path / kind
+    assert path.is_dir()
+
+
+def test_isolated_dirs_without_ensure_exists_creates_no_media_dir(tmp_path: Path) -> None:
+    with isolated_dirs(tmp_path):
+        path = platformdirs.PlatformDirs("app").user_documents_path
+    assert path == tmp_path / "user_documents"
+    assert not path.exists()
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows ignores POSIX mode bits")
 @pytest.mark.usefixtures("_umask")
 @pytest.mark.parametrize(
