@@ -47,9 +47,12 @@ PROPS: Final[tuple[str, ...]] = (
 
 
 def main() -> None:
-    # Redirected Windows output uses a code page that may not hold every folder name. Keep any other handler, such as
-    # the surrogateescape of UTF-8 mode, which writes undecodable POSIX names back as their original bytes.
-    if isinstance(sys.stdout, TextIOWrapper) and sys.stdout.errors == "strict":
+    # Redirected output may use a code page that cannot hold every folder name. Only replace the default handler: on
+    # POSIX a non-strict one, such as the surrogateescape of UTF-8 mode, writes undecodable names back as their bytes,
+    # while Windows defaults to surrogateescape but its names never carry escaped bytes.
+    if isinstance(sys.stdout, TextIOWrapper) and sys.stdout.errors == (
+        "surrogateescape" if sys.platform == "win32" else "strict"
+    ):
         sys.stdout.reconfigure(errors="backslashreplace")
 
     app_name = "MyApp"
