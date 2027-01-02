@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import errno
+import os
 import sys
 from subprocess import check_output  # ruff:ignore[suspicious-subprocess-import]  # CLI subprocess test
 from typing import TYPE_CHECKING, Final
@@ -27,6 +28,31 @@ def test_run_as_module() -> None:
     assert out.startswith(f"-- platformdirs {__version__} --")
     for prop in PROPS:
         assert prop in out
+
+
+@pytest.mark.parametrize(
+    ("io_encoding", "shown"),
+    [
+        pytest.param("cp1252", "\\u0418\\u0432\\u0430\\u043d", id="strict-escaped"),
+        pytest.param("cp1252:replace", "????", id="chosen-handler-kept"),
+    ],
+)
+def test_run_as_module_reports_folder_names_the_output_encoding_lacks(
+    tmp_path: Path, io_encoding: str, shown: str
+) -> None:
+    # A report redirected to a file on Windows uses the ANSI code page, which holds only some folder names.
+    folder: Final[str] = str(tmp_path / "\u0418\u0432\u0430\u043d")
+    env: Final[dict[str, str]] = {
+        **os.environ,
+        "PYTHONIOENCODING": io_encoding,
+        "WIN_PD_OVERRIDE_LOCAL_APPDATA": folder,
+        "XDG_DATA_HOME": folder,
+    }
+
+    out: Final[str] = check_output([sys.executable, "-m", "platformdirs"], env=env).decode("cp1252")
+
+    assert f"{os.sep}{shown}{os.sep}" in out
+    assert out.splitlines()[-1].startswith("site_runtime_dir: ")
 
 
 @pytest.mark.usefixtures("_unknown_home", "_clear_xdg_env")
