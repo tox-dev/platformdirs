@@ -181,7 +181,10 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         site: bool,  # Unix override hook
         strict: bool,
     ) -> None:
-        if site or sys.platform == "win32":
+        if sys.platform == "win32":
+            # Mode 0o700 replaces the inherited ACL and can lock out the user after an elevated run.
+            make_directories(path, private=False)
+        elif site:
             make_directories(path, private=private)
         else:
             create_checked_directories(path, private=private, policy="runtime" if strict else "user")
@@ -599,9 +602,9 @@ class PlatformDirsABC(ABC):  # ruff:ignore[too-many-public-methods]  # full dire
         """Return the path of ``name`` under `user_config_path`, creating the missing directories on the way.
 
         Each directory it creates, including the user directory itself, gets mode ``0o700`` whether or not
-        `ensure_exists` is set; directories that already exist keep their mode. On Unix, root with `use_site_for_root`
-        places the file under the site directory. New directories use mode ``0755`` subject to the umask. The caller
-        creates the file.
+        `ensure_exists` is set; directories that already exist keep their mode. On Windows a new directory inherits its
+        parent's permissions instead. On Unix, root with `use_site_for_root` places the file under the site directory.
+        New directories use mode ``0755`` subject to the umask. The caller creates the file.
 
         :param name: file path relative to the user directory, e.g. ``"sub/app.toml"``.
 
